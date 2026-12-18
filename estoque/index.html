@@ -215,7 +215,7 @@ function vAdj(){
   <div class="card dark" style="display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap"><div><div class="l">Saldo disponível na produção</div><div class="n">${tot} <small>un.</small></div></div><div class="f" style="max-width:380px">O ajuste substitui somente o saldo dos produtos preenchidos. Entradas, saídas, sobras e mínimos não são apagados.</div></div>
   <h3 style="margin:22px 0 8px">Qual é o saldo correto agora?</h3>${dateBar("d",d)}
   <div class="grid" style="padding:0">${items}</div>
-  <div class="dock"><div><b id="at">${n} sabores para corrigir</b><small>Preencha o saldo correto dos produtos que deseja ajustar.</small></div><button class="btn" id="ab" ${n?"":"disabled"} onclick="saveAdj()">Revisar e ajustar</button></div>${histPanel()}`;
+  <div class="dock"><div><b id="at">${n} sabores para corrigir</b><small>Preencha o saldo correto dos produtos que deseja ajustar.</small></div><button class="btn" id="ab" ${n?"":"disabled"} onclick="needPw(saveAdj)">Revisar e ajustar</button></div>${histPanel()}`;
 }
 function updA(){const b=balances();const n=IDS.filter(k=>drafts[k]!==undefined&&drafts[k]!==""&&parseInt(drafts[k])!==b[k]).length;$("#at").textContent=n+" sabores para corrigir";$("#ab").disabled=!n}
 function saveAdj(){const b=balances(),v={};IDS.forEach(k=>{if(drafts[k]!==undefined&&drafts[k]!==""){const n=parseInt(drafts[k]);if(n>=0&&n!==b[k])v[k]=n-b[k]}});const ks=Object.keys(v);if(!ks.length)return;
