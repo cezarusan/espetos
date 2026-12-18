@@ -3,12 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#c2410c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Espetos">
 <title>Controle de Espetos Congelados</title>
 <style>
   :root{--bg:#f6f4f1;--card:#fff;--ink:#1f2328;--mut:#6b7280;--line:#e5e1db;--brand:#c2410c;--ok:#15803d;--okbg:#dcfce7;--warn:#b45309;--warnbg:#fef3c7}
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-  header{background:var(--brand);color:#fff;padding:14px 20px;font-size:20px;font-weight:700}
+  header{background:var(--brand);color:#fff;padding:12px 16px;font-size:20px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  #modo{background:rgba(255,255,255,.2);color:#fff;font-size:12px;font-weight:600;padding:6px 10px;border-radius:99px}
   main{max-width:1000px;margin:0 auto;padding:16px}
   .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
   .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
@@ -19,34 +27,38 @@
   .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
   .grid .c2{grid-column:span 2}
   .grid .c3{grid-column:span 3}
-  td small{color:var(--mut);display:block}
   label{font-size:12px;color:var(--mut);display:block;margin-bottom:3px}
-  input,select{width:100%;padding:9px;border:1px solid #cfc9c0;border-radius:6px;font-size:15px;background:#fff}
+  input,select{width:100%;padding:9px;border:1px solid #cfc9c0;border-radius:6px;font-size:16px;background:#fff;color:var(--ink)}
   .row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
   .chk{display:flex;align-items:center;gap:6px;font-size:15px}
   .chk input{width:auto}
-  button{cursor:pointer;border:0;border-radius:6px;padding:9px 14px;font-size:14px;font-weight:600}
+  button{cursor:pointer;border:0;border-radius:6px;padding:10px 14px;font-size:14px;font-weight:600}
   .primary{background:var(--brand);color:#fff}
   .ghost{background:#eee9e2;color:var(--ink)}
+  .danger{background:#b91c1c;color:#fff}
   .total{margin-left:auto;font-size:18px;font-weight:700}
   .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-  .tools input{max-width:240px}
+  .tools input{max-width:260px}
   .tools select{max-width:160px}
   table{width:100%;border-collapse:collapse;font-size:14px}
   th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
   th{font-size:12px;color:var(--mut);text-transform:uppercase}
   td.n,th.n{text-align:right}
-  .tag{border:0;padding:4px 10px;border-radius:99px;font-size:12px}
+  td small{color:var(--mut);display:block}
+  .tag{border:0;padding:5px 11px;border-radius:99px;font-size:12px}
   .tag.p{background:var(--okbg);color:var(--ok)} .tag.a{background:var(--warnbg);color:var(--warn)}
-  .ico{background:none;padding:4px 6px;color:var(--mut)}
+  .ico{background:none;padding:6px 8px;color:var(--mut);font-size:16px}
   .empty{text-align:center;color:var(--mut);padding:24px}
   h3{margin:0 0 8px;font-size:15px}
-  .dev span{display:inline-block;background:var(--warnbg);color:var(--warn);border-radius:99px;padding:3px 10px;margin:2px;font-size:13px;cursor:pointer}
-  @media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}.grid .c2,.grid .c3{grid-column:span 2}.cards{grid-template-columns:1fr}.hide-m{display:none}}
+  .dev span{display:inline-block;background:var(--warnbg);color:var(--warn);border-radius:99px;padding:5px 12px;margin:2px;font-size:13px;cursor:pointer}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+  .modal[hidden]{display:none}
+  .modal .in{background:#fff;border-radius:10px;padding:16px;max-width:420px;width:100%}
+  @media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}.grid .c2,.grid .c3{grid-column:span 2}.cards{grid-template-columns:1fr}.hide-m{display:none}.total{margin-left:0;width:100%}}
 </style>
 </head>
 <body>
-<header>🍢 Controle de Espetos Congelados</header>
+<header><span>🍢 Controle de Espetos</span><button type="button" id="modo">Conectando…</button></header>
 <main>
   <div class="cards">
     <div class="stat"><small>Total vendido</small><b id="sTot">R$ 0,00</b></div>
@@ -57,13 +69,13 @@
   <form id="f" autocomplete="off">
     <h3 id="fTitle">Novo lançamento</h3>
     <div class="grid">
-      <div><label>Data da entrega</label><input type="date" id="data" required></div>
-      <div class="c2"><label>Nome do cliente</label><input id="cliente" list="dlClientes" placeholder="Nome do cliente" required></div>
-      <div class="c2"><label>Nome do estabelecimento</label><input id="est" list="dlEst" placeholder="Estabelecimento" required></div>
-      <div><label>Cidade</label><input id="cidade" list="dlCidades" placeholder="Cidade" required></div>
-      <div class="c3"><label>Espeto</label><input id="espeto" list="dlEspetos" placeholder="Ex: Frango, Carne, Coração" required></div>
-      <div><label>Quantidade</label><input type="number" id="qtd" min="0" step="any" value="1" required></div>
-      <div class="c2"><label>Valor unitário (R$)</label><input type="number" id="vu" min="0" step="0.01" required></div>
+      <div><label for="data">Data da entrega</label><input type="date" id="data" required></div>
+      <div class="c2"><label for="cliente">Nome do cliente</label><input id="cliente" list="dlClientes" placeholder="Nome do cliente" required></div>
+      <div class="c2"><label for="est">Nome do estabelecimento</label><input id="est" list="dlEst" placeholder="Estabelecimento" required></div>
+      <div><label for="cidade">Cidade</label><input id="cidade" list="dlCidades" placeholder="Cidade" required></div>
+      <div class="c3"><label for="espeto">Espeto</label><input id="espeto" list="dlEspetos" placeholder="Ex: Frango, Carne, Coração" required></div>
+      <div><label for="qtd">Quantidade</label><input type="number" id="qtd" min="0" step="any" value="1" inputmode="decimal" required></div>
+      <div class="c2"><label for="vu">Valor unitário (R$)</label><input type="number" id="vu" min="0" step="0.01" inputmode="decimal" required></div>
     </div>
     <datalist id="dlClientes"></datalist><datalist id="dlEst"></datalist><datalist id="dlCidades"></datalist><datalist id="dlEspetos"></datalist>
     <div class="row">
@@ -74,16 +86,12 @@
     </div>
   </form>
 
-  <div class="box dev" id="devBox" hidden><h3>Quem está devendo (clique para filtrar)</h3><div id="devList"></div></div>
+  <div class="box dev" id="devBox" hidden><h3>Quem está devendo (toque para filtrar)</h3><div id="devList"></div></div>
 
   <div class="box">
     <div class="tools">
-      <input id="busca" placeholder="Buscar cliente ou espeto">
+      <input id="busca" placeholder="Buscar cliente, estabelecimento, cidade...">
       <select id="fStatus"><option value="">Todos</option><option value="a">A receber</option><option value="p">Pagos</option></select>
-      <button class="ghost" id="csv">Exportar CSV</button>
-      <button class="ghost" id="bkp">Backup</button>
-      <button class="ghost" id="rst">Restaurar</button>
-      <input type="file" id="file" accept=".json" hidden>
     </div>
     <table>
       <thead><tr><th>Data</th><th>Cliente / Estabelecimento</th><th>Espeto</th><th class="n hide-m">Qtd</th><th class="n hide-m">Unit.</th><th class="n">Total</th><th>Status</th><th></th></tr></thead>
@@ -92,27 +100,90 @@
   </div>
 </main>
 
+<div class="modal" id="mConfirm" hidden><div class="in">
+  <p>Excluir este lançamento?</p>
+  <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="mNo">Cancelar</button><button type="button" class="danger" id="mYes">Excluir</button></div>
+</div></div>
+<div class="modal" id="mKey" hidden><div class="in">
+  <form id="kf">
+    <p><b>Senha de sincronização</b><br><small>Digite a senha que você definiu no script da planilha. Ela fica salva só neste aparelho.</small></p>
+    <input type="password" id="kin" autocomplete="off" required>
+    <p id="kerr" style="color:#b91c1c;font-size:13px" hidden>Senha incorreta. Tente de novo.</p>
+    <div class="row" style="justify-content:flex-end"><button class="primary">Entrar</button></div>
+  </form>
+</div></div>
+
 <script>
-const KEY='espetos_v1';
-let db=JSON.parse(localStorage.getItem(KEY)||'null')||{lanc:[],clientes:[],espetos:{}}; // espetos: nome -> último preço
-db.perfis=db.perfis||[]; // {cliente,est,cidade}, o último usado fica no fim
-let editId=null;
+/* Endereço do script do Google Planilhas (preenchido depois de criar a implantação) */
+const API='https://script.google.com/macros/s/AKfycbxxoOeznqNMtCw5ZNzwsP2975lKXRdyfaAYt2VmgXCh92n9rWApGzb2s9JEoJBmNWiY/exec';
+
 const $=id=>document.getElementById(id);
 const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
 const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const norm=s=>s.trim().toLowerCase();
-const findKey=(list,name)=>list.find(x=>norm(x)===norm(name));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').trim().toLowerCase();
+const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 
+let lanc=ls('esp_cache',[]), queue=ls('esp_fila',[]), editId=null, busy=false, resync=false;
+
+/* ---------- comunicação com a planilha ---------- */
+async function api(body){
+  const chave=ls('esp_chave','');
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({chave,...body})});
+  const j=await r.json();
+  if(!j.ok){
+    if(j.erro==='chave'){lset('esp_chave','');askKey(true)}
+    throw new Error(j.erro);
+  }
+  return j;
+}
+function setStatus(t){$('modo').textContent=t}
+async function sync(){
+  if(API.startsWith('COLE_')){setStatus('⚠️ Planilha não configurada');return}
+  if(!ls('esp_chave','')){askKey(false);return}
+  if(busy){resync=true;return}
+  busy=true;setStatus('🔄 Sincronizando…');
+  try{
+    while(queue.length){
+      const op=queue[0];
+      await api(op.op==='save'?{action:'save',item:op.item}:{action:'delete',id:op.id});
+      queue.shift();lset('esp_fila',queue);
+    }
+    const j=await api({action:'list'});
+    if(!queue.length){lanc=j.items;lset('esp_cache',lanc);render()}
+    setStatus('☁️ Sincronizado');
+  }catch(e){
+    setStatus(queue.length?`⚠️ Sem conexão (${queue.length} a enviar)`:'⚠️ Sem conexão');
+  }
+  busy=false;
+  if(resync){resync=false;sync()}
+}
+function enqueue(op){queue.push(op);lset('esp_fila',queue);lset('esp_cache',lanc);sync()}
+
+function askKey(wrong){
+  $('kerr').hidden=!wrong;$('mKey').hidden=false;$('kin').value='';$('kin').focus();
+}
+$('kf').addEventListener('submit',e=>{
+  e.preventDefault();lset('esp_chave',$('kin').value);$('mKey').hidden=true;sync();
+});
+$('modo').onclick=sync;
+setInterval(()=>{if(!document.hidden)sync()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+window.addEventListener('online',sync);
+
+/* ---------- listas automáticas (vêm dos próprios lançamentos) ---------- */
+const recentes=()=>[...lanc].sort((a,b)=>b.id.localeCompare(a.id));
+const lastBy=(f,v)=>recentes().find(l=>norm(l[f])===norm(v)&&l.est);
+const canon=(f,v)=>{const l=lanc.find(l=>norm(l[f])===norm(v));return l?l[f]:v.trim()};
+
+/* ---------- formulário ---------- */
 function resetForm(){
   editId=null;$('f').reset();$('data').value=today();$('qtd').value=1;
   $('fTitle').textContent='Novo lançamento';$('salvar').textContent='Lançar';$('cancelar').hidden=true;calc();
 }
 function calc(){$('fTotal').textContent=brl((+$('qtd').value||0)*(+$('vu').value||0))}
 ['qtd','vu'].forEach(i=>$(i).addEventListener('input',calc));
-// autopreenchimento de cliente / estabelecimento / cidade
-const lastBy=(f,v)=>[...db.perfis].reverse().find(p=>norm(p[f])===norm(v));
 $('cliente').addEventListener('change',()=>{
   const p=lastBy('cliente',$('cliente').value);
   if(p){if(!$('est').value)$('est').value=p.est;if(!$('cidade').value)$('cidade').value=p.cidade}
@@ -121,80 +192,73 @@ $('est').addEventListener('change',()=>{
   const p=lastBy('est',$('est').value);
   if(p){if(!$('cliente').value)$('cliente').value=p.cliente;if(!$('cidade').value)$('cidade').value=p.cidade}
 });
-// ao escolher espeto já salvo, preenche o último valor
 $('espeto').addEventListener('change',()=>{
-  const k=findKey(Object.keys(db.espetos),$('espeto').value);
-  if(k&&!$('vu').value){$('vu').value=db.espetos[k];calc()}
+  const l=recentes().find(x=>norm(x.espeto)===norm($('espeto').value));
+  if(l&&!$('vu').value){$('vu').value=l.vu;calc()}
 });
-
 $('f').addEventListener('submit',e=>{
   e.preventDefault();
-  const cl=$('cliente').value.trim(), es=$('espeto').value.trim();
-  const ck=findKey(db.clientes,cl)||cl; if(!db.clientes.includes(ck))db.clientes.push(ck);
-  const est=$('est').value.trim(), cid=$('cidade').value.trim();
-  db.perfis=db.perfis.filter(p=>!(norm(p.cliente)===norm(ck)&&norm(p.est)===norm(est)));
-  db.perfis.push({cliente:ck,est,cidade:cid});
-  const ek=findKey(Object.keys(db.espetos),es)||es; db.espetos[ek]=+$('vu').value;
-  const item={id:editId||Date.now(),data:$('data').value,cliente:ck,est,cidade:cid,espeto:ek,qtd:+$('qtd').value,vu:+$('vu').value,pago:$('pago').checked};
-  if(editId){db.lanc=db.lanc.map(l=>l.id===editId?item:l)}else db.lanc.push(item);
-  save();resetForm();render();$('cliente').focus();
+  const item={id:editId||String(Date.now()),data:$('data').value,
+    cliente:canon('cliente',$('cliente').value),est:$('est').value.trim(),cidade:$('cidade').value.trim(),
+    espeto:canon('espeto',$('espeto').value),qtd:+$('qtd').value,vu:+$('vu').value,pago:$('pago').checked};
+  const i=lanc.findIndex(x=>x.id===item.id);
+  if(i>=0)lanc[i]=item;else lanc.push(item);
+  render();enqueue({op:'save',item});
+  resetForm();$('cliente').focus();
 });
 $('cancelar').onclick=resetForm;
 
 function edit(id){
-  const l=db.lanc.find(x=>x.id===id);if(!l)return;editId=id;
-  $('data').value=l.data;$('cliente').value=l.cliente;$('est').value=l.est||'';$('cidade').value=l.cidade||'';$('espeto').value=l.espeto;$('qtd').value=l.qtd;$('vu').value=l.vu;$('pago').checked=l.pago;
+  const l=lanc.find(x=>x.id===id);if(!l)return;editId=id;
+  $('data').value=l.data;$('cliente').value=l.cliente;$('est').value=l.est||'';$('cidade').value=l.cidade||'';
+  $('espeto').value=l.espeto;$('qtd').value=l.qtd;$('vu').value=l.vu;$('pago').checked=l.pago;
   $('fTitle').textContent='Editando lançamento';$('salvar').textContent='Salvar alterações';$('cancelar').hidden=false;calc();
   window.scrollTo({top:0,behavior:'smooth'});
 }
-function toggle(id){const l=db.lanc.find(x=>x.id===id);l.pago=!l.pago;save();render()}
-function del(id){if(confirm('Excluir este lançamento?')){db.lanc=db.lanc.filter(x=>x.id!==id);save();render()}}
+function toggle(id){
+  const l=lanc.find(x=>x.id===id);if(!l)return;
+  l.pago=!l.pago;render();enqueue({op:'save',item:{...l}});
+}
+function del(id){
+  $('mConfirm').hidden=false;
+  $('mNo').onclick=()=>{$('mConfirm').hidden=true};
+  $('mYes').onclick=()=>{$('mConfirm').hidden=true;lanc=lanc.filter(x=>x.id!==id);render();enqueue({op:'del',id})};
+}
 
+/* ---------- tela ---------- */
 function render(){
   const opts=a=>[...new Set(a.filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join('');
-  $('dlClientes').innerHTML=opts(db.clientes);
-  $('dlEst').innerHTML=opts(db.perfis.map(p=>p.est));
-  $('dlCidades').innerHTML=opts(db.perfis.map(p=>p.cidade));
-  $('dlEspetos').innerHTML=Object.keys(db.espetos).sort().map(c=>`<option value="${esc(c)}">`).join('');
+  $('dlClientes').innerHTML=opts(lanc.map(l=>l.cliente));
+  $('dlEst').innerHTML=opts(lanc.map(l=>l.est));
+  $('dlCidades').innerHTML=opts(lanc.map(l=>l.cidade));
+  $('dlEspetos').innerHTML=opts(lanc.map(l=>l.espeto));
   const tot=l=>l.qtd*l.vu;
-  const T=db.lanc.reduce((s,l)=>s+tot(l),0), R=db.lanc.filter(l=>l.pago).reduce((s,l)=>s+tot(l),0);
+  const T=lanc.reduce((s,l)=>s+tot(l),0),R=lanc.filter(l=>l.pago).reduce((s,l)=>s+tot(l),0);
   $('sTot').textContent=brl(T);$('sRec').textContent=brl(R);$('sPen').textContent=brl(T-R);
-  // devedores
-  const dev={};db.lanc.filter(l=>!l.pago).forEach(l=>dev[l.cliente]=(dev[l.cliente]||0)+tot(l));
+  const dev={};lanc.filter(l=>!l.pago).forEach(l=>dev[l.cliente]=(dev[l.cliente]||0)+tot(l));
   const names=Object.keys(dev).sort((a,b)=>dev[b]-dev[a]);
   $('devBox').hidden=!names.length;
   $('devList').innerHTML=names.map(n=>`<span data-c="${esc(n)}">${esc(n)}: ${brl(dev[n])}</span>`).join('');
-  // lista
   const q=norm($('busca').value),st=$('fStatus').value;
-  const rows=db.lanc.filter(l=>(!q||norm(l.cliente+' '+(l.est||'')+' '+(l.cidade||'')+' '+l.espeto).includes(q))&&(!st||(st==='p')===l.pago))
-    .sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id);
+  const rows=lanc.filter(l=>(!q||norm(l.cliente+' '+l.est+' '+l.cidade+' '+l.espeto).includes(q))&&(!st||(st==='p')===l.pago))
+    .sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id));
   $('tb').innerHTML=rows.length?rows.map(l=>`<tr>
-    <td>${l.data.split('-').reverse().join('/')}</td><td>${esc(l.cliente)}<small>${esc(l.est||'')}${l.cidade?' · '+esc(l.cidade):''}</small></td><td>${esc(l.espeto)}</td>
+    <td>${l.data.split('-').reverse().join('/')}</td>
+    <td>${esc(l.cliente)}<small>${esc(l.est)}${l.cidade?' · '+esc(l.cidade):''}</small></td><td>${esc(l.espeto)}</td>
     <td class="n hide-m">${l.qtd}</td><td class="n hide-m">${brl(l.vu)}</td><td class="n"><b>${brl(tot(l))}</b></td>
-    <td><button class="tag ${l.pago?'p':'a'}" onclick="toggle(${l.id})" title="Clique para alternar">${l.pago?'Pago':'A receber'}</button></td>
-    <td style="white-space:nowrap"><button class="ico" onclick="edit(${l.id})" title="Editar">✏️</button><button class="ico" onclick="del(${l.id})" title="Excluir">🗑️</button></td></tr>`).join('')
+    <td><button type="button" class="tag ${l.pago?'p':'a'}" data-t="${esc(l.id)}">${l.pago?'Pago':'A receber'}</button></td>
+    <td style="white-space:nowrap"><button type="button" class="ico" data-e="${esc(l.id)}" title="Editar">✏️</button><button type="button" class="ico" data-d="${esc(l.id)}" title="Excluir">🗑️</button></td></tr>`).join('')
     :'<tr><td colspan="8" class="empty">Nenhum lançamento.</td></tr>';
 }
+$('tb').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.t)toggle(b.dataset.t);else if(b.dataset.e)edit(b.dataset.e);else if(b.dataset.d)del(b.dataset.d);
+});
 $('devList').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){$('busca').value=c;$('fStatus').value='a';render()}});
 $('busca').oninput=render;$('fStatus').onchange=render;
 
-function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
-$('csv').onclick=()=>{
-  const h='Data;Cliente;Estabelecimento;Cidade;Espeto;Qtd;Valor unitario;Total;Status\n';
-  const b=db.lanc.map(l=>[l.data,l.cliente,l.est||'',l.cidade||'',l.espeto,l.qtd,l.vu.toFixed(2).replace('.',','),(l.qtd*l.vu).toFixed(2).replace('.',','),l.pago?'Pago':'A receber'].join(';')).join('\n');
-  download('espetos.csv','\ufeff'+h+b,'text/csv');
-};
-$('bkp').onclick=()=>download('backup-espetos-'+today()+'.json',JSON.stringify(db),'application/json');
-$('rst').onclick=()=>$('file').click();
-$('file').onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  f.text().then(t=>{try{const d=JSON.parse(t);if(!d.lanc)throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db=d;save();render()}}catch{alert('Arquivo inválido.')}});
-  e.target.value='';
-};
-
-// migra clientes/espetos de lançamentos existentes, se faltar
-db.lanc.forEach(l=>{if(l.est&&!db.perfis.some(p=>norm(p.cliente)===norm(l.cliente)&&norm(p.est)===norm(l.est)))db.perfis.push({cliente:l.cliente,est:l.est,cidade:l.cidade||''});if(!db.clientes.includes(l.cliente))db.clientes.push(l.cliente);if(!(l.espeto in db.espetos))db.espetos[l.espeto]=l.vu});
-resetForm();render();
+resetForm();render();sync();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
