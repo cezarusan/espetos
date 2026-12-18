@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#c2410c">
+<meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -12,10 +12,10 @@
 <meta name="apple-mobile-web-app-title" content="Espetos">
 <title>Controle de Espetos Congelados</title>
 <style>
-  :root{--bg:#f6f4f1;--card:#fff;--ink:#1f2328;--mut:#6b7280;--line:#e5e1db;--brand:#c2410c;--ok:#15803d;--okbg:#dcfce7;--warn:#b45309;--warnbg:#fef3c7}
+  :root{--bg:#f6f4f1;--card:#fff;--ink:#1f2328;--mut:#6b7280;--line:#e5e1db;--brand:#1e3a8a;--ok:#15803d;--okbg:#dcfce7;--warn:#b45309;--warnbg:#fef3c7}
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-  header{background:var(--brand);color:#fff;padding:12px 16px;font-size:20px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  header{background:linear-gradient(135deg,#0b1d4d 0%,#1e3a8a 55%,#2563eb 100%);color:#fff;padding:12px 16px;font-size:20px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:10px}
   #modo{background:rgba(255,255,255,.2);color:#fff;font-size:12px;font-weight:600;padding:6px 10px;border-radius:99px}
   main{max-width:1000px;margin:0 auto;padding:16px}
   .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
@@ -33,7 +33,7 @@
   .chk{display:flex;align-items:center;gap:6px;font-size:15px}
   .chk input{width:auto}
   button{cursor:pointer;border:0;border-radius:6px;padding:10px 14px;font-size:14px;font-weight:600}
-  .primary{background:var(--brand);color:#fff}
+  .primary{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff}
   .ghost{background:#eee9e2;color:var(--ink)}
   .danger{background:#b91c1c;color:#fff}
   .total{margin-left:auto;font-size:18px;font-weight:700}
@@ -58,7 +58,7 @@
 </style>
 </head>
 <body>
-<header><span>🍢 Controle de Espetos</span><button type="button" id="modo">Conectando…</button></header>
+<header><span>Controle de Espetos</span><button type="button" id="modo">Conectando…</button></header>
 <main>
   <div class="cards">
     <div class="stat"><small>Total vendido</small><b id="sTot">R$ 0,00</b></div>
