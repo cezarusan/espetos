@@ -98,6 +98,7 @@ const fmt=d=>d.split("-").reverse().join("/");
 const addDay=d=>{const x=new Date(d+"T12:00:00");x.setDate(x.getDate()+1);return x.toISOString().slice(0,10)};
 const dates=()=>Object.keys(S.entries).sort().reverse();
 function balances(){const b=Object.fromEntries(IDS.map(k=>[k,0]));S.movements.forEach(m=>{Object.entries(m.values).forEach(([k,v])=>{b[k]+=(m.kind==="exit"?-v:v)})});return b}
+function levelB(v,min){const p=min>0?v/min:1;return p>=0.85?"ok":(p>=0.45?"mid":"low")}
 function level(bal,min){return bal<min?"low":(bal<min*MID?"mid":"ok")}
 const LBL={low:"BAIXO",mid:"MÉDIO",ok:"OK"};
 function toast(t){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2500)}
@@ -132,14 +133,15 @@ function vOwner(){
   if(!sel) return `<h2>Sem fechamentos ainda.</h2><p class="sub">Use a aba Churrasqueiro para registrar o primeiro.</p>`;
   const sb=sobra(sel), bal=balances();
   const prep=IDS.map((k,i)=>Math.max(0,S.minimums[k]-sb[i])), tp=prep.reduce((a,b)=>a+b,0), ts=sb.reduce((a,b)=>a+b,0);
-  const rows=ordF().map(([f,i,q])=>{const lv=level(bal[f[0]],S.minimums[f[0]]);return `<tr data-i="${i}"><td class="nm ${lv==="low"?"low":""}"><span class="grip" title="Arraste para mudar a ordem" onpointerdown="dragStart(event)">⠿</span><span class="num">${String(q+1).padStart(2,"0")}</span>${f[1]}</td><td class="sb">${sb[i]}</td><td><span class="est ${lv}">${bal[f[0]]}<small>${LBL[lv]}</small></span></td><td class="mn">${S.minimums[f[0]]}</td><td class="pp"><span class="pill ${prep[i]?"":"z"}">${prep[i]} <small>un.</small></span></td></tr>`}).join("");
+  const rows=ordF().map(([f,i,q])=>{const lv=level(bal[f[0]],S.minimums[f[0]]);return `<tr data-i="${i}"><td class="nm ${lv==="low"?"low":""}"><span class="grip" title="Arraste para mudar a ordem" onpointerdown="dragStart(event)">⠿</span><span class="num">${String(q+1).padStart(2,"0")}</span>${f[1]}</td><td class="sb"><span class="est ${levelB(sb[i],S.minimums[f[0]])}">${sb[i]}</span></td><td><span class="est ${lv}">${bal[f[0]]}<small>${LBL[lv]}</small></span></td><td class="mn">${S.minimums[f[0]]}</td><td class="pp"><span class="pill ${prep[i]?"":"z"}">${prep[i]} <small>un.</small></span></td></tr>`}).join("");
   return `<div class="eyebrow">Painel do proprietário</div><h2>Próximo dia, tudo no ponto.</h2><p class="sub">Confira as sobras, o estoque da produção e quanto separar.</p>
   <div class="cards"><div class="card"><div class="l">Sobras registradas</div><div class="n">${ts} <small>un.</small></div><div class="f">Fechamento de ${fmt(sel)}</div></div>
   <div class="card dark"><div class="l">Total a preparar para o próximo dia</div><div class="n">${tp} <small>un.</small></div><div class="f">Todos os mínimos configurados</div></div>
   <div class="card"><div class="l">Histórico de operação</div><div class="n">${ds.length} <small>dias</small></div><div class="f">${FL.length} sabores acompanhados</div></div></div>
   <div class="panel"><div class="ph"><div><h3>Lista de preparo</h3><p>Para ${fmt(addDay(sel))} · com base nas sobras de ${fmt(sel)}</p></div><div><button class="btn" onclick="dlHist()">Baixar histórico</button> <button class="btn red" onclick="needPw(askDelDay)">Excluir dia inteiro</button> <button class="btn" onclick="needPw(editMins)">Definir mínimos</button> <button class="btn" onclick="chgPw()">Senha</button></div></div>
   <div class="bar"><label>Fechamento <select onchange="sel=this.value;render()">${ds.map((d,i)=>`<option value="${d}" ${d===sel?"selected":""}>${i?"":"Mais recente · "}${fmt(d)}</option>`).join("")}</select></label><label>Consultar data <input type="date" onchange="if(S.entries[this.value]){sel=this.value;render()}else toast('Sem fechamento nessa data')"></label><span style="color:var(--mut);margin-left:auto">Cálculo com os mínimos atuais em todas as datas</span></div>
-  <div class="legend"><span><i style="background:var(--red)"></i>Vermelho: abaixo do mínimo</span><span><i style="background:var(--blue)"></i>Azul: meio termo (até ${String(MID).replace(".",",")}× o mínimo)</span><span><i style="background:var(--green)"></i>Verde: estoque dentro do ideal</span></div>
+  <div class="legend" style="padding-bottom:4px"><b style="color:var(--ink)">Saldo BIG (sobra ÷ mínimo):</b><span><i style="background:var(--green)"></i>Verde: 85% ou mais</span><span><i style="background:var(--blue)"></i>Azul: de 45% a 84%</span><span><i style="background:var(--red)"></i>Vermelho: abaixo de 45%</span></div>
+  <div class="legend"><b style="color:var(--ink)">Estoque:</b><span><i style="background:var(--red)"></i>Vermelho: abaixo do mínimo</span><span><i style="background:var(--blue)"></i>Azul: meio termo (até ${String(MID).replace(".",",")}× o mínimo)</span><span><i style="background:var(--green)"></i>Verde: estoque dentro do ideal</span></div>
   <div style="overflow:auto"><table id="ot"><tr><th>Sabor</th><th class="sb">Saldo BIG</th><th>Estoque</th><th class="mn">Estoque mínimo</th><th class="pp">A preparar</th></tr>${rows}</table></div></div>`;
 }
 let unlockUntil=0;
