@@ -101,7 +101,7 @@ function level(bal,min){return bal<min?"low":(bal<min*MID?"mid":"ok")}
 const LBL={low:"BAIXO",mid:"MÉDIO",ok:"OK"};
 function toast(t){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2500)}
 function setStatus(t){$("#status").textContent=t}
-const API='COLE_AQUI_O_ENDERECO_DO_APPS_SCRIPT';
+const API='https://script.google.com/macros/s/AKfycbzsbxDCwj_SVS-uosFtFP19UGPqoWL8YqNCP_2smr1d_EX_jss2DVT0VxaiJV_3MCxP/exec';
 const getKey=()=>{try{return localStorage.getItem("estq_chave")||""}catch(e){return ""}};
 const setKey=v=>{try{localStorage.setItem("estq_chave",v)}catch(e){}};
 async function api(fn,...args){
