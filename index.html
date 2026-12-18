@@ -103,7 +103,9 @@
 </main>
 
 <div class="modal" id="mConfirm" hidden><div class="in">
-  <p>Excluir este lançamento?</p>
+  <p><b>Excluir este lançamento?</b><br><small>Digite a senha para confirmar.</small></p>
+  <input type="password" id="dpw" autocomplete="off" placeholder="Senha">
+  <p id="derr" style="color:#b91c1c;font-size:13px;margin:6px 0 0" hidden>Senha incorreta.</p>
   <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="mNo">Cancelar</button><button type="button" class="danger" id="mYes">Excluir</button></div>
 </div></div>
 <div class="modal" id="mKey" hidden><div class="in">
@@ -260,9 +262,15 @@ function toggle(id){
   l.pago=!l.pago;render();enqueue({op:'save',item:{...l}});
 }
 function del(id){
-  $('mConfirm').hidden=false;
-  $('mNo').onclick=()=>{$('mConfirm').hidden=true};
-  $('mYes').onclick=()=>{$('mConfirm').hidden=true;lanc=lanc.filter(x=>x.id!==id);render();enqueue({op:'del',id})};
+  $('dpw').value='';$('derr').hidden=true;$('mConfirm').hidden=false;$('dpw').focus();
+  const fechar=()=>{$('mConfirm').hidden=true;$('dpw').value=''};
+  $('mNo').onclick=fechar;
+  const ok=()=>{
+    if($('dpw').value!==ls('esp_chave','')){$('derr').hidden=false;$('dpw').select();return}
+    fechar();lanc=lanc.filter(x=>x.id!==id);render();enqueue({op:'del',id});
+  };
+  $('mYes').onclick=ok;
+  $('dpw').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}};
 }
 
 /* ---------- tela ---------- */
