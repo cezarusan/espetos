@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<meta name="theme-color" content="#1f3328">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Estoque">
+<title>Controle de Espetos</title>
+<style>
+:root{--g:#1f3328;--y:#ffc800;--bg:#faf8f4;--ink:#161616;--mut:#6b6b64;--line:#e4e1d8;--red:#d00000;--blue:#1e6fd9;--green:#1e8e3e;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--g);color:#fff;padding:16px 24px}
+header h1{font-size:20px;margin:0}
+header small{letter-spacing:.14em;font-size:9px;color:#b9c7bd;text-transform:uppercase}
+main{max-width:1100px;margin:0 auto;padding:18px 20px 110px}
+nav{display:flex;gap:4px;background:#ecebe4;padding:6px;border-radius:12px;width:max-content;max-width:100%;overflow:auto}
+nav button{border:0;background:none;padding:9px 16px;border-radius:9px;font-size:14px;color:var(--mut);cursor:pointer;white-space:nowrap}
+nav button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0002;font-weight:600}
+.status{font-size:12px;color:var(--mut);margin:10px 4px;display:flex;gap:12px;align-items:center}
+.status a{color:var(--blue);cursor:pointer;text-decoration:underline}
+.eyebrow{font-size:11px;letter-spacing:.14em;color:#9a7b3f;text-transform:uppercase;margin-top:22px}
+h2{font-family:Georgia,serif;font-weight:400;font-size:38px;margin:6px 0}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card.dark{background:#111;color:#fff;border-color:#111}
+.card .l{font-size:12px;font-weight:600}.card .n{font-size:44px;font-weight:700;margin:10px 0 4px}.card .n small{font-size:14px;font-weight:400}
+.card.dark .n{color:var(--y)}.card .f{font-size:11px;color:var(--mut)}.card.dark .f{color:#ccc}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:18px}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:18px;gap:10px;flex-wrap:wrap}
+.ph h3{margin:0;font-size:17px}.ph p{margin:3px 0 0;font-size:12px;color:var(--mut)}
+.btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 14px;font-size:13px;cursor:pointer}
+.btn.red{color:var(--red);border-color:#e6b9b3}.btn.y{background:var(--y);border-color:var(--y);font-weight:700}
+.bar{display:flex;gap:18px;align-items:center;padding:10px 18px;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+input,select{font:inherit;border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:#fff}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;text-align:right;padding:12px 14px;color:var(--mut);border-top:1px solid var(--line);border-bottom:1px solid var(--ink)}
+th:first-child,td:first-child{text-align:left}
+th.sb{background:#e9f1ea;color:var(--g)}th.mn{background:#fff1cc;color:#8a6200}th.pp{background:#111;color:var(--y);text-align:center}
+td{padding:12px 14px;text-align:right;border-bottom:1px solid var(--ink);font-weight:600}
+td.sb{background:#f3f8f3;color:var(--g)}td.mn{background:#fffaeb}td.pp{text-align:center;background:#fffdf5}
+td .num{color:#aaa;font-size:11px;margin-right:12px;font-weight:400}
+td.nm.low{color:var(--red);font-weight:800}
+.est{display:inline-block;min-width:64px;padding:7px 12px;border-radius:8px;font-weight:800;font-size:16px;color:#fff;text-align:center}
+.est.low{background:var(--red)}.est.mid{background:var(--blue)}.est.ok{background:var(--green)}
+.est small{display:block;font-size:9px;letter-spacing:.08em;font-weight:700;margin-top:1px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;padding:0 18px 14px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.pill{display:inline-block;background:var(--y);border:1px solid #d9a800;border-radius:8px;padding:5px 12px;font-size:20px;font-weight:800}.pill small{font-size:11px;font-weight:400}
+.pill.z{background:#f0efe8;border-color:var(--line);color:#aaa}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;padding:18px}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.item .t{display:flex;gap:8px;font-weight:700;margin-bottom:8px}.item .t span{color:#aaa;font-weight:400}
+.item label{font-size:11px;color:var(--mut);display:block;margin:6px 0 3px}
+.item input{width:100%}.item .tot{font-size:12px;color:var(--mut);margin-top:6px}
+.alert{background:#fff1d6;border:1px solid #f0dcae;border-radius:10px;padding:12px 16px;font-size:13px;margin-bottom:14px}
+.alert.ok{background:#e6f3e8;border-color:#bcdcc0}
+.dock{position:fixed;left:0;right:0;bottom:0;background:#fffbe9;border-top:1px solid var(--line);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:5}
+.dock b{display:block}.dock small{color:var(--mut)}
+.dock .btn{background:var(--y);border-color:var(--y);font-weight:700;padding:11px 20px}.dock .btn:disabled{opacity:.45}
+.modal{position:fixed;inset:0;background:#0007;display:grid;place-items:center;z-index:9}
+.modal .box{background:#fff;border-radius:16px;padding:22px;max-width:420px;width:92%}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.toast{position:fixed;top:14px;right:14px;background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:10}
+.hist{max-height:430px;overflow:auto}.hist td{font-weight:400;border-bottom:1px solid var(--line)}.hist th{position:sticky;top:0;background:#f3f1ea;border-top:0;text-align:left}.hist th:last-child,.hist td:last-child{text-align:right}.hist td:first-child{text-align:left}
+.tg{font-size:11px;font-weight:700;padding:3px 8px;border-radius:5px}.tg.i{background:#e0f0e3;color:#1f5c2e}.tg.x{background:#ffe9c4;color:#8a5200}.tg.a{background:#e3e8f7;color:#2c3e8a}
+.grip{cursor:grab;color:#999;margin-right:8px;font-size:18px;touch-action:none;user-select:none;padding:2px 4px;border-radius:6px}.grip:hover{background:#f0efe8}.grip:active{cursor:grabbing}
+tr.drag{background:#fff3c4;box-shadow:0 2px 10px #0003}
+.loading{padding:60px 0;text-align:center;color:var(--mut)}
+@media(max-width:700px){h2{font-size:28px}td,th{padding:9px 6px;font-size:12px}td .num{display:none}.est{min-width:52px;padding:5px 8px;font-size:14px}.dock{padding:10px 14px}}
+</style>
+</head>
+<body>
+<header><small>Big Espetos</small><h1>Controle de Espetos</h1><small>Da contagem ao próximo dia</small></header>
+<main>
+<nav id="nav"></nav>
+<div class="status"><span id="status">Carregando…</span><a onclick="reload()">Atualizar</a></div>
+<div id="view"><div class="loading">Carregando dados da planilha…</div></div>
+</main>
+<div id="overlay"></div>
+<script>
+const FL=[["carne","Carne",70],["picanha","Picanha",20],["frango","Frango",10],["tulipa","Tulipinha no Shoyu",10],["linguica","Linguiça Toscana",6],["kafta-carne","Kafta carne",15],["kafta-cupim","Kafta Cupim",15],["kafta-costela","Kafta Costela",15],["kafta-frango","Kafta frango",10],["kafta-pimenta","Kafta Cupim Pimenta",15],["meda-queijo","Medalhão de Queijo",10],["queijo","Queijo Coalho",14],["pao","Pão de Alho",15],["coracao","Coração com Pétala de Cebola",10],["costela-porco","Costelinha Suína",6],["meda-frango","Medalhão de Frango",15],["meda-tilapia","Medalhão de Tilápia",7],["romeu-julieta","Romeu e Julieta",7]];
+const PACK={queijo:7,pao:5};
+const MID=1.5; // estoque azul: do mínimo até MID x mínimo; acima disso, verde
+const IDS=FL.map(f=>f[0]);
+function ord(){const o=(S.order||[]).filter(k=>IDS.includes(k));IDS.forEach(k=>{if(!o.includes(k))o.push(k)});return o.map(k=>IDS.indexOf(k))}
+function ordF(){return ord().map((i,q)=>[FL[i],i,q])}
+let S={minimums:Object.fromEntries(FL.map(f=>[f[0],f[2]])),entries:{},movements:[],order:[]}, tab="owner", sel=null, drafts={}, ready=false;
+const $=s=>document.querySelector(s);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const fmt=d=>d.split("-").reverse().join("/");
+const addDay=d=>{const x=new Date(d+"T12:00:00");x.setDate(x.getDate()+1);return x.toISOString().slice(0,10)};
+const dates=()=>Object.keys(S.entries).sort().reverse();
+function balances(){const b=Object.fromEntries(IDS.map(k=>[k,0]));S.movements.forEach(m=>{Object.entries(m.values).forEach(([k,v])=>{b[k]+=(m.kind==="exit"?-v:v)})});return b}
+function level(bal,min){return bal<min?"low":(bal<min*MID?"mid":"ok")}
+const LBL={low:"BAIXO",mid:"MÉDIO",ok:"OK"};
+function toast(t){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2500)}
+function setStatus(t){$("#status").textContent=t}
+const API='COLE_AQUI_O_ENDERECO_DO_APPS_SCRIPT';
+const getKey=()=>{try{return localStorage.getItem("estq_chave")||""}catch(e){return ""}};
+const setKey=v=>{try{localStorage.setItem("estq_chave",v)}catch(e){}};
+async function api(fn,...args){
+  if(API.startsWith("COLE_")){setStatus("Endereço do Apps Script não configurado");throw new Error("api")}
+  setStatus("Sincronizando com a planilha…");
+  try{
+    const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({chave:getKey(),fn,args})});
+    const j=await r.json();
+    if(!j.ok){if(j.erro==="chave"){setKey("");askKey(true)}throw new Error(j.erro)}
+    S=j.state;setStatus("Sincronizado com a planilha");return j.state;
+  }catch(e){setStatus("Sem conexão ou erro. Tente de novo.");if(String(e.message)!=="chave")toast("Não salvou. Verifique a conexão.");throw e}
+}
+function askKey(bad){modal(`<h3>Chave de acesso</h3><p style="font-size:13px;color:var(--mut)">${bad?"Chave incorreta. ":""}Digite a chave deste aparelho (só na primeira vez).</p><input type="password" id="kin" placeholder="Chave" style="width:100%" onkeydown="if(event.key==='Enter')saveKey()"><div class="row"><button class="btn y" onclick="saveKey()">Entrar</button></div>`);setTimeout(()=>{const e=$("#kin");if(e)e.focus()},50)}
+function saveKey(){const v=$("#kin").value.trim();if(!v)return;setKey(v);closeModal();reload()}
+function reload(){if(!getKey()&&!API.startsWith("COLE_")){askKey(false);return Promise.resolve()}return api("loadState").then(()=>{ready=true;render()}).catch(()=>{})}
+function setTab(t){tab=t;drafts={};render()}
+function render(){
+  if(!ready)return;
+  const tabs=[["owner","Proprietário"],["cook","Churrasqueiro"],["in","Entrada"],["out","Saída"],["adj","Ajuste"]];
+  $("#nav").innerHTML=tabs.map(t=>`<button class="${t[0]===tab?"on":""}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join("");
+  $("#view").innerHTML=({owner:vOwner,cook:vCook,in:()=>vMove("in"),out:()=>vMove("out"),adj:vAdj})[tab]();
+}
+function sobra(d){return S.entries[d]||IDS.map(()=>0)}
+function vOwner(){
+  const ds=dates(); if(!sel||!S.entries[sel]) sel=ds[0];
+  if(!sel) return `<h2>Sem fechamentos ainda.</h2><p class="sub">Use a aba Churrasqueiro para registrar o primeiro.</p>`;
+  const sb=sobra(sel), bal=balances();
+  const prep=IDS.map((k,i)=>Math.max(0,S.minimums[k]-sb[i])), tp=prep.reduce((a,b)=>a+b,0), ts=sb.reduce((a,b)=>a+b,0);
+  const rows=ordF().map(([f,i,q])=>{const lv=level(bal[f[0]],S.minimums[f[0]]);return `<tr data-i="${i}"><td class="nm ${lv==="low"?"low":""}"><span class="grip" title="Arraste para mudar a ordem" onpointerdown="dragStart(event)">⠿</span><span class="num">${String(q+1).padStart(2,"0")}</span>${f[1]}</td><td class="sb">${sb[i]}</td><td><span class="est ${lv}">${bal[f[0]]}<small>${LBL[lv]}</small></span></td><td class="mn">${S.minimums[f[0]]}</td><td class="pp"><span class="pill ${prep[i]?"":"z"}">${prep[i]} <small>un.</small></span></td></tr>`}).join("");
+  return `<div class="eyebrow">Painel do proprietário</div><h2>Próximo dia, tudo no ponto.</h2><p class="sub">Confira as sobras, o estoque da produção e quanto separar.</p>
+  <div class="cards"><div class="card"><div class="l">Sobras registradas</div><div class="n">${ts} <small>un.</small></div><div class="f">Fechamento de ${fmt(sel)}</div></div>
+  <div class="card dark"><div class="l">Total a preparar para o próximo dia</div><div class="n">${tp} <small>un.</small></div><div class="f">Todos os mínimos configurados</div></div>
+  <div class="card"><div class="l">Histórico de operação</div><div class="n">${ds.length} <small>dias</small></div><div class="f">${FL.length} sabores acompanhados</div></div></div>
+  <div class="panel"><div class="ph"><div><h3>Lista de preparo</h3><p>Para ${fmt(addDay(sel))} · com base nas sobras de ${fmt(sel)}</p></div><div><button class="btn" onclick="dlHist()">Baixar histórico</button> <button class="btn red" onclick="needPw(askDelDay)">Excluir dia inteiro</button> <button class="btn" onclick="needPw(editMins)">Definir mínimos</button> <button class="btn" onclick="chgPw()">Senha</button></div></div>
+  <div class="bar"><label>Fechamento <select onchange="sel=this.value;render()">${ds.map((d,i)=>`<option value="${d}" ${d===sel?"selected":""}>${i?"":"Mais recente · "}${fmt(d)}</option>`).join("")}</select></label><label>Consultar data <input type="date" onchange="if(S.entries[this.value]){sel=this.value;render()}else toast('Sem fechamento nessa data')"></label><span style="color:var(--mut);margin-left:auto">Cálculo com os mínimos atuais em todas as datas</span></div>
+  <div class="legend"><span><i style="background:var(--red)"></i>Vermelho: abaixo do mínimo</span><span><i style="background:var(--blue)"></i>Azul: meio termo (até ${String(MID).replace(".",",")}× o mínimo)</span><span><i style="background:var(--green)"></i>Verde: estoque dentro do ideal</span></div>
+  <div style="overflow:auto"><table id="ot"><tr><th>Sabor</th><th class="sb">Saldo BIG</th><th>Estoque</th><th class="mn">Estoque mínimo</th><th class="pp">A preparar</th></tr>${rows}</table></div></div>`;
+}
+let unlockUntil=0;
+function hh(s){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(36)}
+const hp=s=>hh("big-espetos|"+s);
+function pwForm(t){modal(`<h3>${t}</h3><p style="font-size:13px;color:var(--mut)">Esta senha libera as alterações na aba Proprietário.</p><input type="password" id="pw1" placeholder="Nova senha" style="width:100%;margin-bottom:8px"><input type="password" id="pw2" placeholder="Repita a senha" style="width:100%" onkeydown="if(event.key==='Enter')setPw()"><div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn y" onclick="setPw()">Salvar senha</button></div>`);setTimeout(()=>{const e=$("#pw1");if(e)e.focus()},50)}
+function needPw(fn){
+  if(Date.now()<unlockUntil){fn();return}
+  window._pwfn=fn;
+  if(!S.pw){pwForm("Criar senha do proprietário");return}
+  modal(`<h3>Senha do proprietário</h3><input type="password" id="pw1" placeholder="Digite a senha" style="width:100%" onkeydown="if(event.key==='Enter')chkPw()"><div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn y" onclick="chkPw()">Liberar</button></div>`);
+  setTimeout(()=>{const e=$("#pw1");if(e)e.focus()},50)
+}
+function setPw(){const a=$("#pw1").value,b=$("#pw2").value;if(a.length<4){toast("Mínimo de 4 caracteres");return}if(a!==b){toast("As senhas não conferem");return}api("setPw",hp(a)).then(()=>{unlockUntil=Date.now()+3e5;const f=window._pwfn;window._pwfn=null;closeModal();toast("Senha salva");if(f)f()})}
+function chkPw(){if(hp($("#pw1").value)!==S.pw){toast("Senha incorreta");return}unlockUntil=Date.now()+3e5;const f=window._pwfn;window._pwfn=null;closeModal();if(f)f()}
+function chgPw(){needPw(()=>{window._pwfn=null;pwForm("Alterar senha")})}
+function dragStart(e){
+  if(Date.now()>=unlockUntil){e.preventDefault();needPw(()=>{toast("Liberado. Agora arraste para reordenar")});return}
+  const tr=e.target.closest("tr"),tb=tr.parentNode;e.preventDefault();tr.classList.add("drag");
+  const mv=ev=>{if(ev.clientY<80)scrollBy(0,-12);else if(ev.clientY>innerHeight-80)scrollBy(0,12);const rows=[...tb.querySelectorAll("tr[data-i]")];for(const r of rows){if(r===tr)continue;const b=r.getBoundingClientRect();if(ev.clientY>b.top&&ev.clientY<b.bottom){if(ev.clientY<b.top+b.height/2)tb.insertBefore(tr,r);else tb.insertBefore(tr,r.nextSibling);break}}};
+  const up=()=>{document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);tr.classList.remove("drag");const o=[...tb.querySelectorAll("tr[data-i]")].map(r=>IDS[+r.dataset.i]);api("saveOrder",o).then(()=>{render();toast("Ordem salva")})};
+  document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up)
+}
+function modal(html){$("#overlay").innerHTML=`<div class="modal"><div class="box">${html}</div></div>`}
+function closeModal(){$("#overlay").innerHTML=""}
+function askDelDay(){modal(`<h3>Excluir dia inteiro</h3><p>Excluir o fechamento de <b>${fmt(sel)}</b>? Isso não pode ser desfeito.</p><div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn red" onclick="delDay()">Excluir</button></div>`)}
+function delDay(){const d=sel;sel=null;closeModal();api("deleteDay",d).then(render)}
+function editMins(){modal(`<h3>Definir mínimos</h3><div style="max-height:55vh;overflow:auto">${FL.map(f=>`<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0"><span>${f[1]}</span><input type="number" min="0" id="m_${f[0]}" value="${S.minimums[f[0]]}" style="width:90px"></div>`).join("")}</div><div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn y" onclick="saveMins()">Salvar</button></div>`)}
+function saveMins(){const m={...S.minimums};IDS.forEach(k=>{const v=parseInt($("#m_"+k).value);if(v>=0)m[k]=v});closeModal();api("saveMins",m).then(()=>{render();toast("Mínimos salvos")})}
+function dateBar(id,val,right){return `<div class="bar" style="border:0;background:#ecebe4;border-radius:14px;margin-bottom:14px"><label>Data <input type="date" id="${id}" value="${val}" onchange="drafts._date=this.value;render()"></label><span style="margin-left:auto">${right||""}</span></div>`}
+function dval(){return drafts._date||today()}
+function vCook(){
+  const d=dval(), ex=S.entries[d];
+  if(ex&&drafts._loaded!==d){IDS.forEach((k,i)=>drafts[k]=String(ex[i]));drafts._loaded=d}
+  const n=IDS.filter(k=>drafts[k]!==undefined&&drafts[k]!=="").length;
+  const cards=ordF().map(([f,i,q])=>{const k=f[0],p=PACK[k];
+    if(p){const pk=drafts["p_"+k]||"",lo=drafts["l_"+k]||"",tot=(pk!==""||lo!=="")?(+pk||0)*p+(+lo||0):null;
+      return `<div class="item"><div class="t"><span>${String(q+1).padStart(2,"0")}</span>${f[1]}</div><label>Pacotes (${p} un.)</label><input type="number" inputmode="numeric" min="0" value="${pk}" oninput="packIn('${k}',${p},this,'p')"><label>Unidades soltas</label><input type="number" inputmode="numeric" min="0" value="${lo}" oninput="packIn('${k}',${p},this,'l')"><div class="tot" id="t_${k}">Total: ${tot===null?"—":tot} unidades</div></div>`}
+    return `<div class="item"><div class="t"><span>${String(q+1).padStart(2,"0")}</span>${f[1]}</div><label>Sobra em unidades</label><input type="number" inputmode="numeric" min="0" value="${drafts[k]??""}" oninput="drafts['${k}']=this.value;upd()"></div>`}).join("");
+  return `<div class="eyebrow">Fechamento do churrasqueiro</div><h2>Terminou? Conte o que sobrou.</h2><p class="sub">Preencha os 18 sabores. Se não sobrou nada, informe zero.</p>
+  ${dateBar("d",d,`<b>${n} de 18</b> sabores preenchidos`)}
+  <div class="alert ${ex?"ok":""}">${ex?`Já existe fechamento em ${fmt(d)}. Salvar vai substituí-lo.`:`Nenhum fechamento salvo em ${fmt(d)}. Preencha e clique em “Salvar fechamento” para gravar.`}</div>
+  <div class="grid" style="padding:0">${cards}</div>
+  <div class="dock"><div><b>Fechar contagem do dia</b><small>Confira as quantidades antes de enviar.</small></div><button class="btn" id="sv" ${n<18?"disabled":""} onclick="saveClose()">Salvar fechamento</button></div>`;
+}
+function packIn(k,p,el,w){drafts[(w==="p"?"p_":"l_")+k]=el.value;const pk=drafts["p_"+k],lo=drafts["l_"+k];drafts[k]=(pk===undefined||pk==="")&&(lo===undefined||lo==="")?"":String((+pk||0)*p+(+lo||0));const t=$("#t_"+k);if(t)t.textContent="Total: "+(drafts[k]===""?"—":drafts[k])+" unidades";upd()}
+function upd(){const n=IDS.filter(k=>drafts[k]!==undefined&&drafts[k]!=="").length;const b=$("#sv");if(b)b.disabled=n<18;const c=document.querySelector(".bar span");if(c)c.innerHTML=`<b>${n} de 18</b> sabores preenchidos`}
+function saveClose(){const d=dval();const arr=IDS.map(k=>Math.max(0,parseInt(drafts[k])||0));api("saveClose",d,arr).then(()=>{sel=d;drafts={};toast("Fechamento salvo");setTab("owner")})}
+function histPanel(){
+  const T={entry:["Entrada","i"],exit:["Saída","x"],adjustment:["Ajuste","a"]};
+  const rows=[];S.movements.forEach(m=>Object.entries(m.values).forEach(([k,v])=>{const sg=m.kind==="adjustment"?(v>0?"+":"")+v:v;rows.push(`<tr><td>${fmt(m.date)}</td><td><span class="tg ${T[m.kind][1]}">${T[m.kind][0]}</span></td><td>${FL[IDS.indexOf(k)][1]}</td><td>${sg} un.</td></tr>`)}));
+  return `<div class="eyebrow">Movimentações salvas</div><div class="panel" style="margin-top:8px"><div class="ph"><div><h3>Histórico de entradas, saídas e ajustes</h3><p>${S.movements.length} lançamentos · todas as datas</p></div><button class="btn" onclick="dlHist()">Baixar histórico CSV</button></div><div class="hist"><table><tr><th>Data</th><th>Tipo</th><th>Sabor</th><th>Movimento</th></tr>${rows.join("")}</table></div></div>`;
+}
+function vMove(kind){
+  const bal=balances(), tot=IDS.reduce((a,k)=>a+bal[k],0), d=dval();
+  const sum=IDS.reduce((a,k)=>a+(parseInt(drafts[k])||0),0), cnt=IDS.filter(k=>parseInt(drafts[k])>0).length;
+  const isIn=kind==="in";
+  const items=ordF().map(([f,i,q])=>`<div class="item"><div class="t"><span>${String(q+1).padStart(2,"0")}</span>${f[1]}</div><label>Saldo atual: ${bal[f[0]]}</label><input type="number" inputmode="numeric" min="0" value="${drafts[f[0]]??""}" oninput="drafts['${f[0]}']=this.value;updM()"></div>`).join("");
+  return `<div class="eyebrow">Estoque da produção</div><h2>${isIn?"Entrada de espetos.":"Saída para a espetaria."}</h2><p class="sub">${isIn?"Registre os espetos produzidos para somar ao estoque disponível.":"Registre os espetos levados à espetaria para descontar do estoque disponível."}</p>
+  <div class="card dark" style="display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap"><div><div class="l">Saldo disponível na produção</div><div class="n">${tot} <small>un.</small></div></div><div class="f" style="max-width:380px">Saldo = entradas − saídas + ajustes. Este controle é separado das sobras do churrasqueiro e não altera os mínimos.</div></div>
+  <h3 style="margin:22px 0 8px">${isIn?"O que foi produzido?":"O que está sendo enviado?"}</h3>${dateBar("d",d)}
+  <div class="grid" style="padding:0">${items}</div>
+  <div class="dock"><div><b id="mt">${sum} unidades · ${cnt} sabores</b><small>${isIn?"Adicionar ao estoque da produção.":"Retirar do estoque para levar à espetaria."}</small></div><button class="btn" id="mb" ${sum?"":"disabled"} onclick="saveMove('${kind}')">${isIn?"Registrar entrada":"Registrar saída"}</button></div>${histPanel()}`;
+}
+function updM(){const sum=IDS.reduce((a,k)=>a+(parseInt(drafts[k])||0),0),cnt=IDS.filter(k=>parseInt(drafts[k])>0).length;$("#mt").textContent=`${sum} unidades · ${cnt} sabores`;$("#mb").disabled=!sum}
+function saveMove(kind){const v={};IDS.forEach(k=>{const n=parseInt(drafts[k]);if(n>0)v[k]=n});if(!Object.keys(v).length)return;
+  if(kind==="out"){const b=balances();const bad=Object.keys(v).filter(k=>v[k]>b[k]);if(bad.length&&!drafts._ok){modal(`<h3>Saldo insuficiente</h3><p>A saída é maior que o saldo em: ${bad.map(k=>FL[IDS.indexOf(k)][1]).join(", ")}. Registrar mesmo assim?</p><div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn red" onclick="drafts._ok=1;closeModal();saveMove('out')">Registrar</button></div>`);return}}
+  const m={id:String(Date.now()),date:dval(),kind:kind==="in"?"entry":"exit",values:v};
+  api("addMovement",m).then(()=>{drafts={};toast("Movimento registrado");render()})}
+function vAdj(){
+  const bal=balances(), tot=IDS.reduce((a,k)=>a+bal[k],0), d=dval();
+  const n=IDS.filter(k=>drafts[k]!==undefined&&drafts[k]!==""&&parseInt(drafts[k])!==bal[k]).length;
+  const items=ordF().map(([f,i,q])=>`<div class="item"><div class="t"><span>${String(q+1).padStart(2,"0")}</span>${f[1]}</div><label>Saldo no sistema: ${bal[f[0]]}</label><input type="number" inputmode="numeric" min="0" placeholder="saldo correto" value="${drafts[f[0]]??""}" oninput="drafts['${f[0]}']=this.value;updA()"></div>`).join("");
+  return `<div class="eyebrow">Estoque da produção</div><h2>Ajuste manual do estoque.</h2><p class="sub">Informe quanto existe de verdade agora para corrigir uma entrada ou saída lançada incorretamente.</p>
+  <div class="card dark" style="display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap"><div><div class="l">Saldo disponível na produção</div><div class="n">${tot} <small>un.</small></div></div><div class="f" style="max-width:380px">O ajuste substitui somente o saldo dos produtos preenchidos. Entradas, saídas, sobras e mínimos não são apagados.</div></div>
+  <h3 style="margin:22px 0 8px">Qual é o saldo correto agora?</h3>${dateBar("d",d)}
+  <div class="grid" style="padding:0">${items}</div>
+  <div class="dock"><div><b id="at">${n} sabores para corrigir</b><small>Preencha o saldo correto dos produtos que deseja ajustar.</small></div><button class="btn" id="ab" ${n?"":"disabled"} onclick="saveAdj()">Revisar e ajustar</button></div>${histPanel()}`;
+}
+function updA(){const b=balances();const n=IDS.filter(k=>drafts[k]!==undefined&&drafts[k]!==""&&parseInt(drafts[k])!==b[k]).length;$("#at").textContent=n+" sabores para corrigir";$("#ab").disabled=!n}
+function saveAdj(){const b=balances(),v={};IDS.forEach(k=>{if(drafts[k]!==undefined&&drafts[k]!==""){const n=parseInt(drafts[k]);if(n>=0&&n!==b[k])v[k]=n-b[k]}});const ks=Object.keys(v);if(!ks.length)return;
+  modal(`<h3>Revisar ajuste</h3>${ks.map(k=>`<div style="display:flex;justify-content:space-between;margin:5px 0"><span>${FL[IDS.indexOf(k)][1]}</span><b>${b[k]} → ${b[k]+v[k]}</b></div>`).join("")}<div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn y" onclick="confirmAdj()">Confirmar ajuste</button></div>`);window._adj=v}
+function confirmAdj(){const m={id:String(Date.now()),date:dval(),kind:"adjustment",values:window._adj};closeModal();api("addMovement",m).then(()=>{drafts={};toast("Estoque ajustado");render()})}
+function dlHist(){
+  const T={entry:"Entrada",exit:"Saída",adjustment:"Ajuste"};
+  const rows=[["Tipo","Data","Sabor","Quantidade"]];
+  dates().slice().reverse().forEach(d=>S.entries[d].forEach((v,i)=>rows.push(["Sobra (fechamento)",d,FL[i][1],v])));
+  S.movements.slice().reverse().forEach(m=>Object.entries(m.values).forEach(([k,v])=>rows.push([T[m.kind],m.date,FL[IDS.indexOf(k)][1],v])));
+  const csv="\ufeff"+rows.map(r=>r.join(";")).join("\r\n");
+  try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="historico-espetos-"+today()+".csv";document.body.appendChild(a);a.click();a.remove();toast("Histórico baixado")}
+  catch(e){modal(`<h3>Histórico (CSV)</h3><textarea id="csvt" readonly style="width:100%;height:160px;font:12px monospace"></textarea><div class="row"><button class="btn" onclick="closeModal()">Fechar</button></div>`);$("#csvt").value=csv}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ready&&!document.querySelector(".modal")&&!Object.keys(drafts).length)reload()});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+reload();
+</script>
+</body>
+</html>
