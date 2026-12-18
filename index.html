@@ -54,6 +54,14 @@
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
   .modal[hidden]{display:none}
   .modal .in{background:#fff;border-radius:10px;padding:16px;max-width:420px;width:100%}
+  .dia td{background:#eef2ff;border-bottom:1px solid #c7d2fe;padding:9px 6px}
+  .dia small{display:block;color:var(--mut);font-weight:400;margin-top:3px}
+  .sub td{background:#f8fafc;font-size:13px;color:var(--mut)}
+  .tag.c{background:#e0e7ff;color:#3730a3}
+  .modal .in.wide{max-width:540px;max-height:92vh;overflow:auto}
+  .hist td,.hist th{padding:6px 4px;font-size:13px}
+  .kv{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
+  .kv span{font-size:13px;color:var(--mut)} .kv b{display:block;font-size:17px;color:var(--ink)}
   @media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}.grid .c2,.grid .c3{grid-column:span 2}.cards{grid-template-columns:1fr}.hide-m{display:none}.total{margin-left:0;width:100%}}
 </style>
 </head>
@@ -81,7 +89,7 @@
     <div class="row" style="margin-top:10px"><button type="button" class="ghost" id="addItem">+ Outro espeto nesta entrega</button></div>
     <datalist id="dlClientes"></datalist><datalist id="dlEst"></datalist><datalist id="dlCidades"></datalist><datalist id="dlEspetos"></datalist>
     <div class="row">
-      <label class="chk"><input type="checkbox" id="pago"> Já está pago</label>
+      <span id="pgWrap" class="chk"><label class="chk"><input type="checkbox" id="pago"> Já está pago</label><select id="forma" style="width:auto" hidden><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Transferência</option><option>Boleto</option><option>Outro</option></select></span>
       <span class="total">Total: <span id="fTotal">R$ 0,00</span></span>
       <button type="button" class="ghost" id="cancelar" hidden>Cancelar edição</button>
       <button class="primary" id="salvar">Lançar</button>
@@ -93,7 +101,7 @@
   <div class="box">
     <div class="tools">
       <input id="busca" placeholder="Buscar cliente, estabelecimento, cidade...">
-      <select id="fStatus"><option value="">Todos</option><option value="a">A receber</option><option value="p">Pagos</option></select>
+      <select id="fStatus"><option value="">Todos</option><option value="a">A receber (inclui parcial)</option><option value="c">Parcial</option><option value="p">Pagos</option></select>
     </div>
     <table>
       <thead><tr><th>Data</th><th>Cliente / Estabelecimento</th><th>Espeto</th><th class="n hide-m">Qtd</th><th class="n hide-m">Unit.</th><th class="n">Total</th><th>Status</th><th></th></tr></thead>
@@ -102,8 +110,24 @@
   </div>
 </main>
 
+<div class="modal" id="mPay" hidden><div class="in wide">
+  <h3 id="pTit">Pagamentos</h3>
+  <div class="kv"><span>Total<b id="pTot"></b></span><span>Pago<b id="pPago"></b></span><span>Falta<b id="pFalta"></b></span></div>
+  <table class="hist"><thead><tr><th>Data</th><th>Forma</th><th class="n">Valor</th><th></th></tr></thead><tbody id="pHist"></tbody></table>
+  <form id="pf" style="margin-top:14px">
+    <h3>Registrar pagamento</h3>
+    <div class="grid">
+      <div class="c2"><label for="pData">Data do pagamento</label><input type="date" id="pData" required></div>
+      <div class="c2"><label for="pVal">Valor pago (R$)</label><input type="number" id="pVal" min="0.01" step="0.01" inputmode="decimal" required></div>
+      <div class="c2"><label for="pForma">Forma de pagamento</label><select id="pForma"></select></div>
+    </div>
+    <label class="chk" id="pAllWrap" style="margin-top:10px" hidden><input type="checkbox" id="pAll"> <span id="pAllTxt"></span></label>
+    <p id="pErr" style="color:#b91c1c;font-size:13px;margin:6px 0 0" hidden></p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="pClose">Fechar</button><button class="primary">Registrar pagamento</button></div>
+  </form>
+</div></div>
 <div class="modal" id="mConfirm" hidden><div class="in">
-  <p><b>Excluir este lançamento?</b><br><small>Digite a senha para confirmar.</small></p>
+  <p><b id="cTit">Excluir este lançamento?</b><br><small>Digite a senha para confirmar.</small></p>
   <input type="password" id="dpw" autocomplete="off" placeholder="Senha">
   <p id="derr" style="color:#b91c1c;font-size:13px;margin:6px 0 0" hidden>Senha incorreta.</p>
   <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="mNo">Cancelar</button><button type="button" class="danger" id="mYes">Excluir</button></div>
@@ -129,7 +153,19 @@ const norm=s=>String(s||'').trim().toLowerCase();
 const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 
-let lanc=ls('esp_cache',[]), queue=ls('esp_fila',[]), editId=null, busy=false, resync=false;
+const FORMAS=['Pix','Dinheiro','Cartão','Transferência','Boleto','Outro'];
+const r2=x=>Math.round(x*100)/100;
+const tot=l=>l.qtd*l.vu;
+const pagoV=l=>r2((l.pagamentos||[]).reduce((s,p)=>s+(+p.valor||0),0));
+const falta=l=>Math.max(0,r2(tot(l)-pagoV(l)));
+const estado=l=>falta(l)<0.005?'p':(pagoV(l)>0?'c':'a');
+const fmtD=d=>String(d).split('-').reverse().join('/');
+const normL=l=>{
+  if(!Array.isArray(l.pagamentos))l.pagamentos=[];
+  if(!l.pagamentos.length&&l.pago)l.pagamentos=[{id:'m'+l.id,data:l.data,valor:r2(l.qtd*l.vu),forma:'Não informado'}];
+  return l;
+};
+let lanc=ls('esp_cache',[]).map(normL), queue=ls('esp_fila',[]), editId=null, busy=false, resync=false;
 
 /* ---------- comunicação com a planilha ---------- */
 async function api(body){
@@ -155,7 +191,7 @@ async function sync(){
       queue.shift();lset('esp_fila',queue);
     }
     const j=await api({action:'list'});
-    if(!queue.length){lanc=j.items;lset('esp_cache',lanc);render()}
+    if(!queue.length){lanc=j.items.map(normL);lset('esp_cache',lanc);render()}
     setStatus('☁️ Sincronizado');
   }catch(e){
     setStatus(queue.length?`⚠️ Sem conexão (${queue.length} a enviar)`:'⚠️ Sem conexão');
@@ -184,7 +220,7 @@ const canon=(f,v)=>{const l=lanc.find(l=>norm(l[f])===norm(v));return l?l[f]:v.t
 /* ---------- formulário ---------- */
 function resetForm(){
   editId=null;$('f').reset();$('data').value=today();$('qtd').value=1;
-  $('extras').innerHTML='';$('addItem').hidden=false;
+  $('extras').innerHTML='';$('addItem').hidden=false;$('pgWrap').hidden=false;$('forma').hidden=true;
   $('fTitle').textContent='Novo lançamento';$('salvar').textContent='Lançar';$('cancelar').hidden=true;calc();
 }
 function calc(){
@@ -230,16 +266,18 @@ $('espeto').addEventListener('change',()=>{
 });
 $('f').addEventListener('submit',e=>{
   e.preventDefault();
-  const base={data:$('data').value,cliente:canon('cliente',$('cliente').value),est:$('est').value.trim(),
-    cidade:$('cidade').value.trim(),pago:$('pago').checked};
+  const base={data:$('data').value,cliente:canon('cliente',$('cliente').value),est:$('est').value.trim(),cidade:$('cidade').value.trim()};
   const linhas=[{espeto:canon('espeto',$('espeto').value),qtd:+$('qtd').value,vu:+$('vu').value}];
   if(!editId)document.querySelectorAll('#extras .xr').forEach(r=>{
     const n=r.querySelector('.xe').value.trim();if(!n)return;
     linhas.push({espeto:canon('espeto',n),qtd:+r.querySelector('.xq').value,vu:+r.querySelector('.xv').value});
   });
+  const ant=editId?lanc.find(x=>x.id===editId):null, pagoAgora=!editId&&$('pago').checked, forma=$('forma').value;
   const t0=Date.now();
   linhas.forEach((li,k)=>{
-    const item={id:editId||String(t0+k),...base,...li};
+    const item={id:editId||String(t0+k),...base,...li,pagamentos:ant?ant.pagamentos:[]};
+    if(pagoAgora){const v=r2(item.qtd*item.vu);if(v>0)item.pagamentos=[{id:String(t0+k)+'p',data:today(),valor:v,forma}]}
+    item.pago=estado(item)==='p';
     const i=lanc.findIndex(x=>x.id===item.id);
     if(i>=0)lanc[i]=item;else lanc.push(item);
     queue.push({op:'save',item});
@@ -249,29 +287,80 @@ $('f').addEventListener('submit',e=>{
   resetForm();$('cliente').focus();
 });
 $('cancelar').onclick=resetForm;
+$('pago').onchange=()=>{$('forma').hidden=!$('pago').checked};
 
 function edit(id){
   const l=lanc.find(x=>x.id===id);if(!l)return;editId=id;
   $('data').value=l.data;$('cliente').value=l.cliente;$('est').value=l.est||'';$('cidade').value=l.cidade||'';
-  $('espeto').value=l.espeto;$('qtd').value=l.qtd;$('vu').value=l.vu;$('pago').checked=l.pago;
-  $('extras').innerHTML='';$('addItem').hidden=true;$('fTitle').textContent='Editando lançamento';$('salvar').textContent='Salvar alterações';$('cancelar').hidden=false;calc();
+  $('espeto').value=l.espeto;$('qtd').value=l.qtd;$('vu').value=l.vu;
+  $('extras').innerHTML='';$('addItem').hidden=true;$('pgWrap').hidden=true;$('fTitle').textContent='Editando lançamento';$('salvar').textContent='Salvar alterações';$('cancelar').hidden=false;calc();
   window.scrollTo({top:0,behavior:'smooth'});
 }
-function toggle(id){
-  const l=lanc.find(x=>x.id===id);if(!l)return;
-  l.pago=!l.pago;render();enqueue({op:'save',item:{...l}});
-}
-function del(id){
-  $('dpw').value='';$('derr').hidden=true;$('mConfirm').hidden=false;$('dpw').focus();
+function pedirSenha(titulo,acao){
+  $('cTit').textContent=titulo;$('dpw').value='';$('derr').hidden=true;$('mConfirm').hidden=false;$('dpw').focus();
   const fechar=()=>{$('mConfirm').hidden=true;$('dpw').value=''};
   $('mNo').onclick=fechar;
   const ok=()=>{
     if($('dpw').value!==ls('esp_chave','')){$('derr').hidden=false;$('dpw').select();return}
-    fechar();lanc=lanc.filter(x=>x.id!==id);render();enqueue({op:'del',id});
+    fechar();acao();
   };
   $('mYes').onclick=ok;
   $('dpw').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}};
 }
+function del(id){
+  pedirSenha('Excluir este lançamento?',()=>{lanc=lanc.filter(x=>x.id!==id);render();enqueue({op:'del',id})});
+}
+
+/* ---------- pagamentos (parcial, histórico) ---------- */
+let payId=null;
+const mesmaEntrega=(a,b)=>a.data===b.data&&norm(a.cliente)===norm(b.cliente)&&norm(a.est)===norm(b.est);
+const outros=l=>lanc.filter(x=>x.id!==l.id&&mesmaEntrega(x,l)&&falta(x)>0).sort((a,b)=>a.id.localeCompare(b.id));
+function openPay(id){
+  const l=lanc.find(x=>x.id===id);if(!l)return;payId=id;
+  $('pForma').innerHTML=FORMAS.map(f=>`<option>${f}</option>`).join('');
+  $('pData').value=today();$('pErr').hidden=true;$('pAll').checked=true;
+  $('pTit').textContent=l.cliente+' · '+l.espeto+' · '+fmtD(l.data);
+  $('mPay').hidden=false;drawPay(true);
+}
+function drawPay(reset){
+  const l=lanc.find(x=>x.id===payId);if(!l)return;
+  $('pTot').textContent=brl(tot(l));$('pPago').textContent=brl(pagoV(l));$('pFalta').textContent=brl(falta(l));
+  const h=[...l.pagamentos].sort((a,b)=>a.data.localeCompare(b.data));
+  $('pHist').innerHTML=h.length?h.map(p=>`<tr><td>${fmtD(p.data)}</td><td>${esc(p.forma)}</td><td class="n">${brl(p.valor)}</td><td><button type="button" class="ico" data-rp="${esc(p.id)}" title="Remover pagamento">🗑️</button></td></tr>`).join('')
+    :'<tr><td colspan="4" class="empty" style="padding:10px">Nenhum pagamento registrado.</td></tr>';
+  const o=outros(l),fo=r2(o.reduce((s,x)=>s+falta(x),0));
+  $('pAllWrap').hidden=!o.length;
+  if(o.length)$('pAllTxt').textContent=`Aplicar também aos outros ${o.length} item(ns) em aberto desta entrega (falta ${brl(r2(falta(l)+fo))} no total)`;
+  if(reset!==false){const v=(o.length&&$('pAll').checked)?r2(falta(l)+fo):falta(l);$('pVal').value=v>0?v:''}
+}
+$('pAll').onchange=()=>drawPay(true);
+$('pClose').onclick=()=>{$('mPay').hidden=true;payId=null};
+$('pf').addEventListener('submit',e=>{
+  e.preventDefault();const l=lanc.find(x=>x.id===payId);if(!l)return;
+  const err=m=>{$('pErr').textContent=m;$('pErr').hidden=false};
+  const v=r2(+$('pVal').value);
+  const alvos=[l,...(!$('pAllWrap').hidden&&$('pAll').checked?outros(l):[])];
+  const max=r2(alvos.reduce((s,x)=>s+falta(x),0));
+  if(!(v>0))return err('Informe um valor maior que zero.');
+  if(v>max+0.004)return err('Valor maior do que falta receber ('+brl(max)+').');
+  $('pErr').hidden=true;
+  const t0=Date.now();let rest=v,k=0;
+  alvos.forEach(x=>{
+    const a=r2(Math.min(rest,falta(x)));if(a<=0)return;
+    x.pagamentos.push({id:String(t0+k++),data:$('pData').value,valor:a,forma:$('pForma').value});
+    x.pago=estado(x)==='p';rest=r2(rest-a);
+    queue.push({op:'save',item:JSON.parse(JSON.stringify(x))});
+  });
+  lset('esp_fila',queue);lset('esp_cache',lanc);render();sync();drawPay(true);
+});
+$('pHist').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!b.dataset.rp)return;
+  const l=lanc.find(x=>x.id===payId);if(!l)return;
+  pedirSenha('Remover este pagamento?',()=>{
+    l.pagamentos=l.pagamentos.filter(p=>p.id!==b.dataset.rp);l.pago=estado(l)==='p';
+    render();enqueue({op:'save',item:JSON.parse(JSON.stringify(l))});drawPay(true);
+  });
+});
 
 /* ---------- tela ---------- */
 function render(){
@@ -280,27 +369,44 @@ function render(){
   $('dlEst').innerHTML=opts(lanc.map(l=>l.est));
   $('dlCidades').innerHTML=opts(lanc.map(l=>l.cidade));
   $('dlEspetos').innerHTML=opts(lanc.map(l=>l.espeto));
-  const tot=l=>l.qtd*l.vu;
-  const T=lanc.reduce((s,l)=>s+tot(l),0),R=lanc.filter(l=>l.pago).reduce((s,l)=>s+tot(l),0);
-  $('sTot').textContent=brl(T);$('sRec').textContent=brl(R);$('sPen').textContent=brl(T-R);
-  const dev={};lanc.filter(l=>!l.pago).forEach(l=>dev[l.cliente]=(dev[l.cliente]||0)+tot(l));
+  const sum=(a,f)=>r2(a.reduce((s,l)=>s+f(l),0));
+  $('sTot').textContent=brl(sum(lanc,tot));$('sRec').textContent=brl(sum(lanc,pagoV));$('sPen').textContent=brl(sum(lanc,falta));
+  const dev={};lanc.forEach(l=>{const f=falta(l);if(f>0)dev[l.cliente]=r2((dev[l.cliente]||0)+f)});
   const names=Object.keys(dev).sort((a,b)=>dev[b]-dev[a]);
   $('devBox').hidden=!names.length;
   $('devList').innerHTML=names.map(n=>`<span data-c="${esc(n)}">${esc(n)}: ${brl(dev[n])}</span>`).join('');
   const q=norm($('busca').value),st=$('fStatus').value;
-  const rows=lanc.filter(l=>(!q||norm(l.cliente+' '+l.est+' '+l.cidade+' '+l.espeto).includes(q))&&(!st||(st==='p')===l.pago))
-    .sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id));
-  $('tb').innerHTML=rows.length?rows.map(l=>`<tr>
-    <td>${l.data.split('-').reverse().join('/')}</td>
+  const chave=l=>norm(l.cliente+'|'+l.est);
+  const rows=lanc.filter(l=>(!q||norm(l.cliente+' '+l.est+' '+l.cidade+' '+l.espeto).includes(q))&&(!st||(st==='a'?estado(l)!=='p':estado(l)===st)))
+    .sort((a,b)=>b.data.localeCompare(a.data)||chave(a).localeCompare(chave(b))||a.id.localeCompare(b.id));
+  const linha=l=>{
+    const e=estado(l),tg=e==='p'?'Pago':e==='c'?'Parcial · falta '+brl(falta(l)):'A receber';
+    return `<tr>
+    <td>${fmtD(l.data)}</td>
     <td>${esc(l.cliente)}<small>${esc(l.est)}${l.cidade?' · '+esc(l.cidade):''}</small></td><td>${esc(l.espeto)}</td>
     <td class="n hide-m">${l.qtd}</td><td class="n hide-m">${brl(l.vu)}</td><td class="n"><b>${brl(tot(l))}</b></td>
-    <td><button type="button" class="tag ${l.pago?'p':'a'}" data-t="${esc(l.id)}">${l.pago?'Pago':'A receber'}</button></td>
-    <td style="white-space:nowrap"><button type="button" class="ico" data-e="${esc(l.id)}" title="Editar">✏️</button><button type="button" class="ico" data-d="${esc(l.id)}" title="Excluir">🗑️</button></td></tr>`).join('')
-    :'<tr><td colspan="8" class="empty">Nenhum lançamento.</td></tr>';
+    <td><button type="button" class="tag ${e}" data-t="${esc(l.id)}" title="Pagamentos">${tg}</button></td>
+    <td style="white-space:nowrap"><button type="button" class="ico" data-e="${esc(l.id)}" title="Editar">✏️</button><button type="button" class="ico" data-d="${esc(l.id)}" title="Excluir">🗑️</button></td></tr>`;
+  };
+  let html='',i=0;
+  while(i<rows.length){
+    const d=rows[i].data,dia=[];
+    while(i<rows.length&&rows[i].data===d)dia.push(rows[i++]);
+    const porEsp={};dia.forEach(l=>{const k=l.espeto;porEsp[k]=r2((porEsp[k]||0)+l.qtd)});
+    html+=`<tr class="dia"><td colspan="8"><b>${fmtD(d)}</b> · ${dia.length} ${dia.length>1?'itens':'item'} · Vendido <b>${brl(sum(dia,tot))}</b> · Recebido ${brl(sum(dia,pagoV))} · A receber ${brl(sum(dia,falta))}<small>${Object.keys(porEsp).sort().map(k=>esc(k)+': '+porEsp[k]).join(' · ')}</small></td></tr>`;
+    let j=0;
+    while(j<dia.length){
+      const k=chave(dia[j]),g=[];
+      while(j<dia.length&&chave(dia[j])===k)g.push(dia[j++]);
+      html+=g.map(linha).join('');
+      if(g.length>1){const f=sum(g,falta);html+=`<tr class="sub"><td></td><td colspan="4">Total da entrega · ${esc(g[0].cliente)}</td><td class="n"><b>${brl(sum(g,tot))}</b></td><td colspan="2">${f>0?'falta '+brl(f):'quitado'}</td></tr>`}
+    }
+  }
+  $('tb').innerHTML=html||'<tr><td colspan="8" class="empty">Nenhum lançamento.</td></tr>';
 }
 $('tb').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.t)toggle(b.dataset.t);else if(b.dataset.e)edit(b.dataset.e);else if(b.dataset.d)del(b.dataset.d);
+  if(b.dataset.t)openPay(b.dataset.t);else if(b.dataset.e)edit(b.dataset.e);else if(b.dataset.d)del(b.dataset.d);
 });
 $('devList').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){$('busca').value=c;$('fStatus').value='a';render()}});
 $('busca').oninput=render;$('fStatus').onchange=render;
