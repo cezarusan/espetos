@@ -102,17 +102,18 @@ const LBL={low:"BAIXO",mid:"MÉDIO",ok:"OK"};
 function toast(t){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2500)}
 function setStatus(t){$("#status").textContent=t}
 const API='https://script.google.com/macros/s/AKfycbzsbxDCwj_SVS-uosFtFP19UGPqoWL8YqNCP_2smr1d_EX_jss2DVT0VxaiJV_3MCxP/exec';
+let PWH="";
 const getKey=()=>{try{return localStorage.getItem("estq_chave")||""}catch(e){return ""}};
 const setKey=v=>{try{localStorage.setItem("estq_chave",v)}catch(e){}};
 async function api(fn,...args){
   if(API.startsWith("COLE_")){setStatus("Endereço do Apps Script não configurado");throw new Error("api")}
   setStatus("Sincronizando com a planilha…");
   try{
-    const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({chave:getKey(),fn,args})});
+    const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({chave:getKey(),pw:PWH,fn,args})});
     const j=await r.json();
-    if(!j.ok){if(j.erro==="chave"){setKey("");askKey(true)}throw new Error(j.erro)}
+    if(!j.ok){if(j.erro==="chave"){setKey("");askKey(true)}if(j.erro==="senha"){unlockUntil=0;PWH="";toast("Senha incorreta ou expirada. Tente de novo.")}throw new Error(j.erro)}
     S=j.state;setStatus("Sincronizado com a planilha");return j.state;
-  }catch(e){setStatus("Sem conexão ou erro. Tente de novo.");if(String(e.message)!=="chave")toast("Não salvou. Verifique a conexão.");throw e}
+  }catch(e){setStatus("Sem conexão ou erro. Tente de novo.");if(!["chave","senha"].includes(String(e.message)))toast("Não salvou. Verifique a conexão.");throw e}
 }
 function askKey(bad){modal(`<h3>Chave de acesso</h3><p style="font-size:13px;color:var(--mut)">${bad?"Chave incorreta. ":""}Digite a chave deste aparelho (só na primeira vez).</p><input type="password" id="kin" placeholder="Chave" style="width:100%" onkeydown="if(event.key==='Enter')saveKey()"><div class="row"><button class="btn y" onclick="saveKey()">Entrar</button></div>`);setTimeout(()=>{const e=$("#kin");if(e)e.focus()},50)}
 function saveKey(){const v=$("#kin").value.trim();if(!v)return;setKey(v);closeModal();reload()}
@@ -147,12 +148,12 @@ function pwForm(t){modal(`<h3>${t}</h3><p style="font-size:13px;color:var(--mut)
 function needPw(fn){
   if(Date.now()<unlockUntil){fn();return}
   window._pwfn=fn;
-  if(!S.pw){pwForm("Criar senha do proprietário");return}
+  if(!S.hasPw){pwForm("Criar senha do proprietário");return}
   modal(`<h3>Senha do proprietário</h3><input type="password" id="pw1" placeholder="Digite a senha" style="width:100%" onkeydown="if(event.key==='Enter')chkPw()"><div class="row"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn y" onclick="chkPw()">Liberar</button></div>`);
   setTimeout(()=>{const e=$("#pw1");if(e)e.focus()},50)
 }
-function setPw(){const a=$("#pw1").value,b=$("#pw2").value;if(a.length<4){toast("Mínimo de 4 caracteres");return}if(a!==b){toast("As senhas não conferem");return}api("setPw",hp(a)).then(()=>{unlockUntil=Date.now()+3e5;const f=window._pwfn;window._pwfn=null;closeModal();toast("Senha salva");if(f)f()})}
-function chkPw(){if(hp($("#pw1").value)!==S.pw){toast("Senha incorreta");return}unlockUntil=Date.now()+3e5;const f=window._pwfn;window._pwfn=null;closeModal();if(f)f()}
+function setPw(){const a=$("#pw1").value,b=$("#pw2").value;if(a.length<4){toast("Mínimo de 4 caracteres");return}if(a!==b){toast("As senhas não conferem");return}api("setPw",hp(a)).then(()=>{PWH=hp(a);unlockUntil=Date.now()+3e5;const f=window._pwfn;window._pwfn=null;closeModal();toast("Senha salva");if(f)f()})}
+async function chkPw(){const h=hp($("#pw1").value);try{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({chave:getKey(),fn:"checkPw",pw:h})});const j=await r.json();if(!j.ok||!j.valid){toast("Senha incorreta");return}PWH=h;unlockUntil=Date.now()+3e5;const f=window._pwfn;window._pwfn=null;closeModal();if(f)f()}catch(e){toast("Sem conexão. Tente de novo.")}}
 function chgPw(){needPw(()=>{window._pwfn=null;pwForm("Alterar senha")})}
 function dragStart(e){
   if(Date.now()>=unlockUntil){e.preventDefault();needPw(()=>{toast("Liberado. Agora arraste para reordenar")});return}
