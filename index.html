@@ -77,6 +77,8 @@
       <div><label for="qtd">Quantidade</label><input type="number" id="qtd" min="0" step="any" value="1" inputmode="decimal" required></div>
       <div class="c2"><label for="vu">Valor unitário (R$)</label><input type="number" id="vu" min="0" step="0.01" inputmode="decimal" required></div>
     </div>
+    <div id="extras"></div>
+    <div class="row" style="margin-top:10px"><button type="button" class="ghost" id="addItem">+ Outro espeto nesta entrega</button></div>
     <datalist id="dlClientes"></datalist><datalist id="dlEst"></datalist><datalist id="dlCidades"></datalist><datalist id="dlEspetos"></datalist>
     <div class="row">
       <label class="chk"><input type="checkbox" id="pago"> Já está pago</label>
@@ -180,10 +182,38 @@ const canon=(f,v)=>{const l=lanc.find(l=>norm(l[f])===norm(v));return l?l[f]:v.t
 /* ---------- formulário ---------- */
 function resetForm(){
   editId=null;$('f').reset();$('data').value=today();$('qtd').value=1;
+  $('extras').innerHTML='';$('addItem').hidden=false;
   $('fTitle').textContent='Novo lançamento';$('salvar').textContent='Lançar';$('cancelar').hidden=true;calc();
 }
-function calc(){$('fTotal').textContent=brl((+$('qtd').value||0)*(+$('vu').value||0))}
+function calc(){
+  let t=(+$('qtd').value||0)*(+$('vu').value||0);
+  document.querySelectorAll('#extras .xr').forEach(r=>{t+=(+r.querySelector('.xq').value||0)*(+r.querySelector('.xv').value||0)});
+  $('fTotal').textContent=brl(t);
+}
 ['qtd','vu'].forEach(i=>$(i).addEventListener('input',calc));
+function addExtra(){
+  const d=document.createElement('div');d.className='grid xr';d.style.marginTop='10px';
+  d.innerHTML='<div class="c3"><label>Espeto</label><input class="xe" list="dlEspetos" placeholder="Espeto"></div>'
+   +'<div><label>Quantidade</label><input class="xq" type="number" min="0" step="any" value="1" inputmode="decimal"></div>'
+   +'<div><label>Valor unit. (R$)</label><input class="xv" type="number" min="0" step="0.01" inputmode="decimal"></div>'
+   +'<div style="align-self:end"><button type="button" class="ghost xd">Remover</button></div>';
+  $('extras').appendChild(d);d.querySelector('.xe').focus();calc();
+}
+$('addItem').onclick=addExtra;
+$('extras').addEventListener('input',e=>{
+  const r=e.target.closest('.xr');if(!r)return;
+  if(e.target.classList.contains('xe'))r.querySelector('.xv').required=!!e.target.value.trim();
+  calc();
+});
+$('extras').addEventListener('change',e=>{
+  if(!e.target.classList.contains('xe'))return;
+  const r=e.target.closest('.xr'),v=r.querySelector('.xv');
+  const l=recentes().find(x=>norm(x.espeto)===norm(e.target.value));
+  if(l&&!v.value){v.value=l.vu;calc()}
+});
+$('extras').addEventListener('click',e=>{
+  const b=e.target.closest('.xd');if(b){b.closest('.xr').remove();calc()}
+});
 $('cliente').addEventListener('change',()=>{
   const p=lastBy('cliente',$('cliente').value);
   if(p){if(!$('est').value)$('est').value=p.est;if(!$('cidade').value)$('cidade').value=p.cidade}
@@ -198,12 +228,22 @@ $('espeto').addEventListener('change',()=>{
 });
 $('f').addEventListener('submit',e=>{
   e.preventDefault();
-  const item={id:editId||String(Date.now()),data:$('data').value,
-    cliente:canon('cliente',$('cliente').value),est:$('est').value.trim(),cidade:$('cidade').value.trim(),
-    espeto:canon('espeto',$('espeto').value),qtd:+$('qtd').value,vu:+$('vu').value,pago:$('pago').checked};
-  const i=lanc.findIndex(x=>x.id===item.id);
-  if(i>=0)lanc[i]=item;else lanc.push(item);
-  render();enqueue({op:'save',item});
+  const base={data:$('data').value,cliente:canon('cliente',$('cliente').value),est:$('est').value.trim(),
+    cidade:$('cidade').value.trim(),pago:$('pago').checked};
+  const linhas=[{espeto:canon('espeto',$('espeto').value),qtd:+$('qtd').value,vu:+$('vu').value}];
+  if(!editId)document.querySelectorAll('#extras .xr').forEach(r=>{
+    const n=r.querySelector('.xe').value.trim();if(!n)return;
+    linhas.push({espeto:canon('espeto',n),qtd:+r.querySelector('.xq').value,vu:+r.querySelector('.xv').value});
+  });
+  const t0=Date.now();
+  linhas.forEach((li,k)=>{
+    const item={id:editId||String(t0+k),...base,...li};
+    const i=lanc.findIndex(x=>x.id===item.id);
+    if(i>=0)lanc[i]=item;else lanc.push(item);
+    queue.push({op:'save',item});
+  });
+  lset('esp_fila',queue);lset('esp_cache',lanc);
+  render();sync();
   resetForm();$('cliente').focus();
 });
 $('cancelar').onclick=resetForm;
@@ -212,7 +252,7 @@ function edit(id){
   const l=lanc.find(x=>x.id===id);if(!l)return;editId=id;
   $('data').value=l.data;$('cliente').value=l.cliente;$('est').value=l.est||'';$('cidade').value=l.cidade||'';
   $('espeto').value=l.espeto;$('qtd').value=l.qtd;$('vu').value=l.vu;$('pago').checked=l.pago;
-  $('fTitle').textContent='Editando lançamento';$('salvar').textContent='Salvar alterações';$('cancelar').hidden=false;calc();
+  $('extras').innerHTML='';$('addItem').hidden=true;$('fTitle').textContent='Editando lançamento';$('salvar').textContent='Salvar alterações';$('cancelar').hidden=false;calc();
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function toggle(id){
