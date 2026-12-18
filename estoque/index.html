@@ -14,7 +14,8 @@
 :root{--g:#1f3328;--y:#ffc800;--bg:#faf8f4;--ink:#161616;--mut:#6b6b64;--line:#e4e1d8;--red:#d00000;--blue:#1e6fd9;--green:#1e8e3e;--card:#fff}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-header{background:var(--g);color:#fff;padding:16px 24px}
+header{background:var(--g);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:14px}
+.logo{width:60px;height:auto;border-radius:10px;background:#000;display:block;flex:none}
 header h1{font-size:20px;margin:0}
 header small{letter-spacing:.14em;font-size:9px;color:#b9c7bd;text-transform:uppercase}
 main{max-width:1100px;margin:0 auto;padding:18px 20px 110px}
@@ -76,7 +77,7 @@ tr.drag{background:#fff3c4;box-shadow:0 2px 10px #0003}
 </style>
 </head>
 <body>
-<header><small>Big Espetos</small><h1>Controle de Espetos</h1><small>Da contagem ao próximo dia</small></header>
+<header><img class="logo" src="logo.jpg" alt="Big Espetos"><div><small>Big Espetos</small><h1>Controle de Espetos</h1><small>Da contagem ao próximo dia</small></div></header>
 <main>
 <nav id="nav"></nav>
 <div class="status"><span id="status">Carregando…</span><a onclick="reload()">Atualizar</a></div>
