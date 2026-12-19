@@ -28,6 +28,7 @@
   .grid .c2{grid-column:span 2}
   .grid .c3{grid-column:span 3}
   label{font-size:12px;color:var(--mut);display:block;margin-bottom:3px}
+  textarea{width:100%;padding:9px;border:1px solid #cfc9c0;border-radius:6px;font-size:15px;font-family:inherit;background:#fff;color:var(--ink);resize:vertical}
   input,select{width:100%;padding:9px;border:1px solid #cfc9c0;border-radius:6px;font-size:16px;background:#fff;color:var(--ink)}
   .row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
   .chk{display:flex;align-items:center;gap:6px;font-size:15px}
@@ -72,6 +73,12 @@
     <div class="stat"><small>Total vendido</small><b id="sTot">R$ 0,00</b></div>
     <div class="stat rec"><small>Recebido</small><b id="sRec">R$ 0,00</b></div>
     <div class="stat pend"><small>A receber</small><b id="sPen">R$ 0,00</b></div>
+  </div>
+
+  <div class="box" id="colarBox">
+    <h3>Colar pedido do WhatsApp</h3>
+    <textarea id="colar" rows="4" placeholder="Cole aqui o pedido recebido do app de pedidos"></textarea>
+    <div class="row"><button type="button" class="ghost" id="lerPed">Ler pedido</button><small id="colarMsg" style="color:var(--mut)"></small></div>
   </div>
 
   <form id="f" autocomplete="off">
@@ -287,6 +294,50 @@ $('f').addEventListener('submit',e=>{
   resetForm();$('cliente').focus();
 });
 $('cancelar').onclick=resetForm;
+
+/* ---------- colar pedido do WhatsApp (app Cezaru Espetos Pedidos) ---------- */
+function parsePedido(t){
+  const emo=/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu;
+  const num=v=>+String(v).replace(/\./g,'').replace(',','.');
+  const r={nome:'',cidade:'',obs:'',itens:[]};
+  String(t||'').split(/\r?\n/).forEach(raw=>{
+    const ln=raw.replace(/\*/g,'').trim();
+    let m=ln.match(/^\W*?(\d+)\s*x\s+(.+?)\s*=\s*R\$\s*([\d.]+,\d{2}|\d+(?:\.\d+)?)\s*$/i);
+    if(m){
+      const q=+m[1],sub=num(m[3]);
+      r.itens.push({qtd:q,nome:m[2].replace(emo,'').replace(/\s+/g,' ').trim(),vu:q>0?r2(sub/q):0});
+      return;
+    }
+    m=ln.match(/^Nome:\s*(.+)$/i);if(m){r.nome=m[1].trim();return}
+    m=ln.match(/^Cidade:\s*(.+)$/i);if(m){r.cidade=m[1].trim();return}
+    m=ln.match(/^Obs\.?:\s*(.+)$/i);if(m){r.obs=m[1].trim();return}
+  });
+  return r;
+}
+$('lerPed').onclick=()=>{
+  const p=parsePedido($('colar').value),msg=$('colarMsg');
+  if(!p.itens.length){msg.textContent='Não encontrei espetos nesse texto.';return}
+  resetForm();
+  const nome=p.nome?canon('cliente',p.nome):'';
+  $('cliente').value=nome;
+  const h=nome?lastBy('cliente',nome):null;
+  $('est').value=p.obs||(h?h.est:'');
+  $('cidade').value=p.cidade||(h?h.cidade:'');
+  p.itens.forEach((it,i)=>{
+    if(i===0){$('espeto').value=it.nome;$('qtd').value=it.qtd;$('vu').value=it.vu}
+    else{
+      addExtra();const r=[...document.querySelectorAll('#extras .xr')].pop();
+      r.querySelector('.xe').value=it.nome;r.querySelector('.xq').value=it.qtd;
+      const v=r.querySelector('.xv');v.value=it.vu;v.required=true;
+    }
+  });
+  calc();
+  const n=p.itens.reduce((s,x)=>s+x.qtd,0),falt=[];
+  if(!p.nome)falt.push('cliente');if(!$('est').value)falt.push('estabelecimento');if(!$('cidade').value)falt.push('cidade');
+  msg.textContent=p.itens.length+' itens, '+n+' espetos, '+$('fTotal').textContent+(falt.length?' · Falta preencher: '+falt.join(', ')+'.':' · Confira e toque em Lançar.');
+  $('colar').value='';
+  $('f').scrollIntoView({behavior:'smooth'});
+};
 $('pago').onchange=()=>{$('forma').hidden=!$('pago').checked};
 
 function edit(id){
