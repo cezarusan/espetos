@@ -169,7 +169,7 @@
     <div id="fRes"></div>
     <h3 style="margin-top:16px">Texto para enviar</h3>
     <textarea id="fTx" class="fab-tx" readonly></textarea>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="fVolta">Voltar</button><button type="button" class="ghost" id="fCopia">Copiar texto</button><button type="button" class="primary" id="fZap">Enviar no WhatsApp</button></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="fVolta">Voltar</button><button type="button" class="ghost" id="fCopia">Copiar texto</button><button type="button" class="ghost" id="fZap">Enviar texto</button><button type="button" class="primary" id="fImg">Enviar imagem</button></div>
     <small id="fMsg" style="color:var(--ok)"></small>
   </div>
 </div></div>
@@ -510,7 +510,7 @@ $('busca').oninput=render;$('fStatus').onchange=render;
 
 /* ---------- pedido para a fábrica ---------- */
 const fmtQ=n=>String(r2(n)).replace('.',',');
-let fabP={},fabN=1,fabCur=1;   // fabP: id do lançamento -> nº do pedido
+let fabP={},fabN=1,fabCur=1,fabData=[];   // fabP: id do lançamento -> nº do pedido
 const entKey=l=>l.data+'|'+norm(l.cliente)+'|'+norm(l.est);
 const fabSel=n=>lanc.filter(l=>fabP[l.id]===n);
 function fabGrupos(){
@@ -546,23 +546,25 @@ function fabAgg(sel){
   return {esp,cli,total:r2(esp.reduce((s,e)=>s+e.q,0))};
 }
 const fabTab=(esp,total)=>`<table><thead><tr><th>Espeto</th><th class="n">Quantidade</th></tr></thead><tbody>`+esp.map(e=>`<tr><td>${esc(e.nome)}</td><td class="n"><b>${fmtQ(e.q)}</b></td></tr>`).join('')+`<tr class="dia"><td><b>Total</b></td><td class="n"><b>${fmtQ(total)}</b></td></tr></tbody></table>`;
-const fabLinhas=(esp,total)=>[...esp.map(e=>e.nome+': '+fmtQ(e.q)),'','*Total: '+fmtQ(total)+' espetos*'];
+const fabLinhas=(esp,total)=>[...esp.map(e=>'▫️ '+fmtQ(e.q)+'x '+e.nome),'','*Total: '+fmtQ(total)+'*'];
 function fabResumo(){
   const nums=Object.values(fabP).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b).filter(n=>fabSel(n).length);
   const ps=nums.map(n=>fabAgg(fabSel(n)));
-  let html='',txt=[];
+  let html='',txt=[];fabData=[];
   ps.forEach((p,i)=>{
     const por=[...p.cli.values()].sort((a,b)=>a.l.data.localeCompare(b.l.data)||norm(a.l.cliente).localeCompare(norm(b.l.cliente))).map(c=>{
       const its=Object.values(c.it).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')),n=r2(its.reduce((s,e)=>s+e.q,0));
       return `<tr><td>${esc(c.l.cliente)}<small>${fmtD(c.l.data)}${c.l.est?' · '+esc(c.l.est):''}</small></td><td>${its.map(e=>fmtQ(e.q)+' '+esc(e.nome)).join(' · ')}</td><td class="n">${fmtQ(n)}</td></tr>`;
     }).join('');
     html+=`<h3 style="${i?'margin-top:18px':''}">Pedido ${i+1}</h3>${fabTab(p.esp,p.total)}<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">Ver por cliente</summary><table><thead><tr><th>Cliente</th><th>Espetos</th><th class="n">Total</th></tr></thead><tbody>${por}</tbody></table></details>`;
-    txt.push('*PEDIDO '+(i+1)+'*',...fabLinhas(p.esp,p.total),'');
+    txt.push('*PEDIDO '+(i+1)+'*','',...fabLinhas(p.esp,p.total),'');
+    fabData.push({t:'Pedido '+(i+1),esp:p.esp,total:p.total});
   });
   if(ps.length>1){
     const g=fabAgg(nums.flatMap(n=>fabSel(n)));
     html+=`<h3 style="margin-top:22px">Compilado de todos os pedidos</h3>${fabTab(g.esp,g.total)}`;
-    txt.push('*COMPILADO (todos os pedidos)*',...fabLinhas(g.esp,g.total));
+    txt.push('*TOTAL DE TODOS OS PEDIDOS*','',...fabLinhas(g.esp,g.total));
+    fabData.push({t:'Compilado de todos os pedidos',esp:g.esp,total:g.total});
   }
   $('fRes').innerHTML=html;$('fTx').value=txt.join('\n').trim();$('fMsg').textContent='';
 }
@@ -594,6 +596,45 @@ $('fCopia').onclick=async()=>{
   const t=$('fTx').value;
   try{await navigator.clipboard.writeText(t)}catch{$('fTx').select();document.execCommand('copy')}
   $('fMsg').textContent='Texto copiado.';
+};
+function fabCanvas(){
+  const W=900,P=44,S=2,F='system-ui,Segoe UI,Arial,sans-serif',colQ=W-P,maxW=colQ-190-P;
+  const m=document.createElement('canvas').getContext('2d');
+  const wrap=(t,font)=>{m.font=font;const out=[];let ln='';t.split(' ').forEach(w=>{const x=ln?ln+' '+w:w;if(m.measureText(x).width>maxW&&ln){out.push(ln);ln=w}else ln=x});out.push(ln);return out};
+  let H=P;const blocks=fabData.map(b=>{
+    const rows=b.esp.map(e=>({l:wrap(e.nome,'400 30px '+F),q:fmtQ(e.q)}));
+    const h=60+50+rows.reduce((s,r)=>s+r.l.length*38+26,0)+64+34;
+    H+=h;return {b,rows,h};
+  });
+  H+=P-34;
+  const c=document.createElement('canvas');c.width=W*S;c.height=H*S;
+  const x=c.getContext('2d');x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  let y=P;
+  blocks.forEach(({b,rows})=>{
+    x.fillStyle='#1f2328';x.font='700 40px '+F;x.textBaseline='alphabetic';x.textAlign='left';x.fillText(b.t,P,y+34);y+=60;
+    x.fillStyle='#6b7280';x.font='700 24px '+F;x.fillText('ESPETO',P,y+30);x.textAlign='right';x.fillText('QUANTIDADE',colQ,y+30);y+=50;
+    x.fillStyle='#e5e1db';x.fillRect(P,y-4,W-2*P,3);
+    rows.forEach(r=>{
+      x.fillStyle='#1f2328';x.textAlign='left';x.font='400 30px '+F;
+      r.l.forEach((t,i)=>x.fillText(t,P,y+13+38*(i+1)-4));
+      const mid=y+13+(r.l.length*38)/2+15;x.textAlign='right';x.font='700 32px '+F;x.fillText(r.q,colQ,mid);
+      y+=r.l.length*38+26;x.fillStyle='#e5e1db';x.fillRect(P,y-4,W-2*P,2);
+    });
+    x.fillStyle='#eef2ff';x.fillRect(P,y,W-2*P,64);x.fillStyle='#1f2328';x.textAlign='left';x.font='700 32px '+F;x.fillText('Total',P+16,y+42);
+    x.textAlign='right';x.fillText(fmtQ(b.total),colQ-0,y+42);y+=64+34;
+  });
+  return c;
+}
+$('fImg').onclick=()=>{
+  const c=fabCanvas();
+  c.toBlob(async blob=>{
+    const f=new File([blob],'pedido-fabrica.png',{type:'image/png'});
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Pedido para a fábrica'});return}
+    }catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pedido-fabrica.png';document.body.appendChild(a);a.click();a.remove();
+    $('fMsg').textContent='Imagem salva no aparelho. Abra o WhatsApp e anexe.';
+  },'image/png');
 };
 $('fZap').onclick=()=>{window.open('https://wa.me/?text='+encodeURIComponent($('fTx').value),'_blank')};
 
