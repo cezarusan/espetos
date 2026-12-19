@@ -154,6 +154,7 @@
 <div class="modal" id="mFab" hidden><div class="in wide" style="max-width:640px">
   <div id="fV1">
     <h3 id="fTit">Pedido 1</h3>
+    <div class="row" style="margin:0 0 8px"><label for="fNum" style="margin:0;font-size:13px">Número do primeiro pedido</label><input type="number" id="fNum" min="1" step="1" inputmode="numeric" style="width:90px"><small style="color:var(--mut)">Mude se você já enviou outros pedidos antes.</small></div>
     <div class="row" id="fTabs" style="margin:0 0 10px"></div>
     <p style="margin:0 0 10px;color:var(--mut);font-size:13px">Marque as entregas dos clientes que entram neste pedido.</p>
     <div class="grid" style="margin-bottom:8px">
@@ -169,7 +170,7 @@
     <div id="fRes"></div>
     <h3 style="margin-top:16px">Texto para enviar</h3>
     <textarea id="fTx" class="fab-tx" readonly></textarea>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="fVolta">Voltar</button><button type="button" class="ghost" id="fCopia">Copiar texto</button><button type="button" class="ghost" id="fZap">Enviar texto</button><button type="button" class="primary" id="fImg">Enviar imagem</button></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="fVolta">Voltar</button><button type="button" class="ghost" id="fNovo">Concluir e começar novo</button><button type="button" class="ghost" id="fCopia">Copiar texto</button><button type="button" class="ghost" id="fZap">Enviar texto</button><button type="button" class="primary" id="fImg">Enviar imagem</button></div>
     <small id="fMsg" style="color:var(--ok)"></small>
   </div>
 </div></div>
@@ -510,7 +511,8 @@ $('busca').oninput=render;$('fStatus').onchange=render;
 
 /* ---------- pedido para a fábrica ---------- */
 const fmtQ=n=>String(r2(n)).replace('.',',');
-let fabP={},fabN=1,fabCur=1,fabData=[];   // fabP: id do lançamento -> nº do pedido
+let fabP={},fabN=1,fabCur=1,fabData=[],fabQtd=0,fabStart=Math.max(1,parseInt(ls('esp_pedn',1))||1);
+const fabNum=n=>fabStart+n-1;   // fabP: id do lançamento -> nº do pedido
 const entKey=l=>l.data+'|'+norm(l.cliente)+'|'+norm(l.est);
 const fabSel=n=>lanc.filter(l=>fabP[l.id]===n);
 function fabGrupos(){
@@ -523,16 +525,16 @@ function fabGrupos(){
   return [...m.values()].sort((a,b)=>a[0].data.localeCompare(b[0].data)||norm(a[0].cliente).localeCompare(norm(b[0].cliente)));
 }
 function fabDraw(){
-  $('fTit').textContent='Pedido '+fabCur;
-  $('fTabs').innerHTML=Array.from({length:fabN},(_,i)=>i+1).map(n=>`<button type="button" class="${n===fabCur?'primary':'ghost'}" data-p="${n}">Pedido ${n}</button>`).join('')+'<button type="button" class="ghost" data-novo="1">+ Novo pedido</button>';
+  $('fTit').textContent='Pedido '+fabNum(fabCur);$('fNum').value=fabStart;
+  $('fTabs').innerHTML=Array.from({length:fabN},(_,i)=>i+1).map(n=>`<button type="button" class="${n===fabCur?'primary':'ghost'}" data-p="${n}">Pedido ${fabNum(n)}</button>`).join('')+'<button type="button" class="ghost" data-novo="1">+ Novo pedido</button>';
   const gs=fabGrupos();
   $('fLista').innerHTML=gs.length?gs.map(g=>{
     const on=g.every(l=>fabP[l.id]===fabCur),n=g.reduce((s,l)=>s+l.qtd,0);
     const outros=[...new Set(g.map(l=>fabP[l.id]).filter(p=>p&&p!==fabCur))].sort();
-    return `<label class="fab-it"><input type="checkbox" data-g="${esc(g.map(l=>l.id).join(','))}" ${on?'checked':''}><span><b>${esc(g[0].cliente)}</b>${g[0].est?' · '+esc(g[0].est):''}${outros.length?` <small style="display:inline;color:var(--warn)">(está no Pedido ${outros.join(', ')})</small>`:''}<small>${fmtD(g[0].data)}${g[0].cidade?' · '+esc(g[0].cidade):''} · ${g.map(l=>esc(l.espeto)+' '+fmtQ(l.qtd)).join(', ')}</small></span><b>${fmtQ(n)}</b></label>`;
+    return `<label class="fab-it"><input type="checkbox" data-g="${esc(g.map(l=>l.id).join(','))}" ${on?'checked':''}><span><b>${esc(g[0].cliente)}</b>${g[0].est?' · '+esc(g[0].est):''}${outros.length?` <small style="display:inline;color:var(--warn)">(está no Pedido ${outros.map(fabNum).join(', ')})</small>`:''}<small>${fmtD(g[0].data)}${g[0].cidade?' · '+esc(g[0].cidade):''} · ${g.map(l=>esc(l.espeto)+' '+fmtQ(l.qtd)).join(', ')}</small></span><b>${fmtQ(n)}</b></label>`;
   }).join(''):'<div class="empty">Nenhuma entrega neste período. Apague as datas para ver todas.</div>';
   const cur=fabSel(fabCur),todos=lanc.filter(l=>fabP[l.id]).length;
-  $('fCont').textContent=cur.length?`Pedido ${fabCur}: ${fmtQ(cur.reduce((s,l)=>s+l.qtd,0))} espetos`:'Nada selecionado neste pedido';
+  $('fCont').textContent=cur.length?`Pedido ${fabNum(fabCur)}: ${fmtQ(cur.reduce((s,l)=>s+l.qtd,0))} espetos`:'Nada selecionado neste pedido';
   $('fGerar').disabled=!todos;$('fGerar').style.opacity=todos?1:.5;
 }
 function fabAgg(sel){
@@ -550,15 +552,15 @@ const fabLinhas=(esp,total)=>[...esp.map(e=>'▫️ '+fmtQ(e.q)+'x '+e.nome),'',
 function fabResumo(){
   const nums=Object.values(fabP).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b).filter(n=>fabSel(n).length);
   const ps=nums.map(n=>fabAgg(fabSel(n)));
-  let html='',txt=[];fabData=[];
+  let html='',txt=[];fabData=[];fabQtd=ps.length;
   ps.forEach((p,i)=>{
     const por=[...p.cli.values()].sort((a,b)=>a.l.data.localeCompare(b.l.data)||norm(a.l.cliente).localeCompare(norm(b.l.cliente))).map(c=>{
       const its=Object.values(c.it).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')),n=r2(its.reduce((s,e)=>s+e.q,0));
       return `<tr><td>${esc(c.l.cliente)}<small>${fmtD(c.l.data)}${c.l.est?' · '+esc(c.l.est):''}</small></td><td>${its.map(e=>fmtQ(e.q)+' '+esc(e.nome)).join(' · ')}</td><td class="n">${fmtQ(n)}</td></tr>`;
     }).join('');
-    html+=`<h3 style="${i?'margin-top:18px':''}">Pedido ${i+1}</h3>${fabTab(p.esp,p.total)}<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">Ver por cliente</summary><table><thead><tr><th>Cliente</th><th>Espetos</th><th class="n">Total</th></tr></thead><tbody>${por}</tbody></table></details>`;
-    txt.push('*PEDIDO '+(i+1)+'*','',...fabLinhas(p.esp,p.total),'');
-    fabData.push({t:'Pedido '+(i+1),esp:p.esp,total:p.total});
+    html+=`<h3 style="${i?'margin-top:18px':''}">Pedido ${fabNum(i+1)}</h3>${fabTab(p.esp,p.total)}<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">Ver por cliente</summary><table><thead><tr><th>Cliente</th><th>Espetos</th><th class="n">Total</th></tr></thead><tbody>${por}</tbody></table></details>`;
+    txt.push('*PEDIDO '+fabNum(i+1)+'*','',...fabLinhas(p.esp,p.total),'');
+    fabData.push({t:'Pedido '+fabNum(i+1),esp:p.esp,total:p.total});
   });
   if(ps.length>1){
     const g=fabAgg(nums.flatMap(n=>fabSel(n)));
@@ -591,6 +593,13 @@ $('fLista').addEventListener('change',e=>{
 $('fTodos').onclick=()=>{fabGrupos().forEach(g=>g.forEach(l=>{fabP[l.id]=fabCur}));fabDraw()};
 $('fNenhum').onclick=()=>{lanc.forEach(l=>{if(fabP[l.id]===fabCur)delete fabP[l.id]});fabDraw()};
 $('fGerar').onclick=()=>{if(!lanc.some(l=>fabP[l.id]))return;fabResumo();$('fV1').hidden=true;$('fV2').hidden=false};
+$('fNum').onchange=()=>{fabStart=Math.max(1,parseInt($('fNum').value)||1);lset('esp_pedn',fabStart);fabDraw()};
+$('fNovo').onclick=()=>{
+  fabStart+=Math.max(1,fabQtd);lset('esp_pedn',fabStart);
+  fabP={};fabN=1;fabCur=1;fabData=[];fabQtd=0;
+  $('fV2').hidden=true;$('fV1').hidden=false;fabDraw();
+  $('fCont').textContent='Pedido concluído. Próximo: Pedido '+fabStart+'.';
+};
 $('fVolta').onclick=()=>{$('fV2').hidden=true;$('fV1').hidden=false;fabDraw()};
 $('fCopia').onclick=async()=>{
   const t=$('fTx').value;
