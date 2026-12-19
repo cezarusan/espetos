@@ -96,6 +96,7 @@ header p{margin:8px 0 0;color:var(--muted)}
   <div class="tot"><span>Total</span><b id="total">R$ 0,00</b></div>
   <label class="field" for="cli"><span>Seu nome</span><input id="cli" autocomplete="name"></label>
   <label class="field" for="cid"><span>Cidade</span><input id="cid" autocomplete="address-level2"></label>
+  <label class="field" for="esp"><span>Nome da espetaria (se tiver)</span><input id="esp" autocomplete="organization"></label>
   <label class="field" for="obs"><span>Observação (opcional)</span><textarea id="obs" rows="2" placeholder="Ex.: ponto da carne, horário"></textarea></label>
   <a class="send" id="send" href="#" target="_blank" rel="noopener" aria-disabled="true">Enviar pedido pelo WhatsApp</a>
   <button type="button" class="alt" id="copy">Copiar pedido</button>
@@ -176,7 +177,8 @@ function build(){
 }
 
 function pedidoTexto(){
-  var L=['*PEDIDO BIG ESPETOS*',''];
+  var esp0=$('esp').value.trim(), quem=esp0||$('cli').value.trim();
+  var L=['*PEDIDO'+(quem?' DE '+quem.toUpperCase():'')+'*',''];
   CATS.forEach(function(c){
     var its=c.itens.filter(function(it){return q[it.id]});
     if(!its.length) return;
@@ -188,6 +190,7 @@ function pedidoTexto(){
   L.push('*Total: '+n+' espetos = '+brl(tot)+'*','');
   var nome=$('cli').value.trim(), obs=$('obs').value.trim(), cid=$('cid').value.trim();
   if(nome) L.push('Nome: '+nome);
+  if(esp0) L.push('Espetaria: '+esp0);
   if(cid) L.push('Cidade: '+cid);
   if(obs) L.push('Obs.: '+obs);
   return L.join('\n');
@@ -226,7 +229,7 @@ document.addEventListener('click',function(e){
   }
 });
 $('go').onclick=function(){ $('checkout').scrollIntoView({behavior:'smooth'}); };
-['cli','cid','obs'].forEach(function(i){ $(i).addEventListener('input',function(){ try{localStorage.setItem('be_'+i,$(i).value)}catch(x){} render(); }); });
+['cli','cid','esp','obs'].forEach(function(i){ $(i).addEventListener('input',function(){ try{localStorage.setItem('be_'+i,$(i).value)}catch(x){} render(); }); });
 $('copy').onclick=function(){
   var t=pedidoTexto();
   try{ navigator.clipboard.writeText(t).then(function(){$('note').textContent='Pedido copiado.'},function(){$('note').textContent='Não foi possível copiar.'}); }
@@ -241,13 +244,13 @@ $('send').addEventListener('click',function(e){
   });
   salvar(n,tot);
   $('ov-list').innerHTML=h; $('ov-n').textContent=n+' espetos'; $('ov-t').textContent=brl(tot);
-  $('ov-who').textContent=$('cli').value.trim()+' · '+$('cid').value.trim();
+  $('ov-who').textContent=($('esp').value.trim()?$('esp').value.trim()+' · ':'')+$('cli').value.trim()+' · '+$('cid').value.trim();
   $('ov').hidden=false;
 });
 function salvar(n,tot){
   if(!API) return;
   var itens=lista().map(function(it){return {categoria:it.cat.nome,nome:it.sabor+' '+it.var,qtd:q[it.id],preco:it.cat.preco,subtotal:q[it.id]*it.cat.preco}});
-  var body={tipo:'pedido',id:'P'+Date.now().toString(36).toUpperCase(),cliente:$('cli').value.trim(),cidade:$('cid').value.trim(),obs:$('obs').value.trim(),qtd:n,total:tot,itens:itens};
+  var body={tipo:'pedido',id:'P'+Date.now().toString(36).toUpperCase(),cliente:$('cli').value.trim(),cidade:$('cid').value.trim(),espetaria:$('esp').value.trim(),obs:$('obs').value.trim(),qtd:n,total:tot,itens:itens};
   try{ fetch(API,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}); }catch(x){}
 }
 $('ov-close').onclick=function(){ $('ov').hidden=true; };
@@ -255,7 +258,7 @@ $('ov-new').onclick=function(){ q={}; $('obs').value=''; $('ov').hidden=true; re
 
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
 build();
-try{ $('cli').value=localStorage.getItem('be_cli')||localStorage.getItem('be_nome')||''; $('cid').value=localStorage.getItem('be_cid')||''; }catch(x){}
+try{ $('cli').value=localStorage.getItem('be_cli')||localStorage.getItem('be_nome')||''; $('cid').value=localStorage.getItem('be_cid')||''; $('esp').value=localStorage.getItem('be_esp')||''; }catch(x){}
 render();
 </script>
 </body>

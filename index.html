@@ -312,7 +312,7 @@ $('rmMain').onclick=()=>{
 function parsePedido(t){
   const emo=/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu;
   const num=v=>+String(v).replace(/\./g,'').replace(',','.');
-  const r={nome:'',cidade:'',obs:'',itens:[]};
+  const r={nome:'',cidade:'',esp:'',obs:'',itens:[]};
   String(t||'').split(/\r?\n/).forEach(raw=>{
     const ln=raw.replace(/\*/g,'').trim();
     let m=ln.match(/^\W*?(\d+)\s*x\s+(.+?)\s*=\s*R\$\s*([\d.]+,\d{2}|\d+(?:\.\d+)?)\s*$/i);
@@ -323,6 +323,7 @@ function parsePedido(t){
     }
     m=ln.match(/^Nome:\s*(.+)$/i);if(m){r.nome=m[1].trim();return}
     m=ln.match(/^Cidade:\s*(.+)$/i);if(m){r.cidade=m[1].trim();return}
+    m=ln.match(/^Espetaria:\s*(.+)$/i);if(m){r.esp=m[1].trim();return}
     m=ln.match(/^Obs\.?:\s*(.+)$/i);if(m){r.obs=m[1].trim();return}
   });
   return r;
@@ -334,7 +335,7 @@ $('lerPed').onclick=()=>{
   const nome=p.nome?canon('cliente',p.nome):'';
   $('cliente').value=nome;
   const h=nome?lastBy('cliente',nome):null;
-  $('est').value=p.obs||(h?h.est:'');
+  $('est').value=p.esp||p.obs||(h?h.est:'');
   $('cidade').value=p.cidade||(h?h.cidade:'');
   p.itens.forEach((it,i)=>{
     if(i===0){$('espeto').value=it.nome;$('qtd').value=it.qtd;$('vu').value=it.vu}
