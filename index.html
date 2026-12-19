@@ -153,7 +153,8 @@
 </div></div>
 <div class="modal" id="mFab" hidden><div class="in wide" style="max-width:640px">
   <div id="fV1">
-    <h3>Pedido para a fábrica</h3>
+    <h3 id="fTit">Pedido 1</h3>
+    <div class="row" id="fTabs" style="margin:0 0 10px"></div>
     <p style="margin:0 0 10px;color:var(--mut);font-size:13px">Marque as entregas dos clientes que entram neste pedido.</p>
     <div class="grid" style="margin-bottom:8px">
       <div class="c2"><label for="fDe">Entregas a partir de</label><input type="date" id="fDe"></div>
@@ -165,10 +166,7 @@
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="fFechar">Fechar</button><button type="button" class="primary" id="fGerar">Gerar resumo</button></div>
   </div>
   <div id="fV2" hidden>
-    <h3>Resumo para a fábrica</h3>
-    <table><thead><tr><th>Espeto</th><th class="n">Quantidade</th></tr></thead><tbody id="fTb"></tbody></table>
-    <h3 style="margin-top:16px">Por cliente</h3>
-    <table><thead><tr><th>Cliente</th><th>Espetos</th><th class="n">Total</th></tr></thead><tbody id="fCl"></tbody></table>
+    <div id="fRes"></div>
     <h3 style="margin-top:16px">Texto para enviar</h3>
     <textarea id="fTx" class="fab-tx" readonly></textarea>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="fVolta">Voltar</button><button type="button" class="ghost" id="fCopia">Copiar texto</button><button type="button" class="primary" id="fZap">Enviar no WhatsApp</button></div>
@@ -512,8 +510,9 @@ $('busca').oninput=render;$('fStatus').onchange=render;
 
 /* ---------- pedido para a fábrica ---------- */
 const fmtQ=n=>String(r2(n)).replace('.',',');
-let fabSel=new Set();
+let fabP={},fabN=1,fabCur=1;   // fabP: id do lançamento -> nº do pedido
 const entKey=l=>l.data+'|'+norm(l.cliente)+'|'+norm(l.est);
+const fabSel=n=>lanc.filter(l=>fabP[l.id]===n);
 function fabGrupos(){
   const de=$('fDe').value,ate=$('fAte').value,q=norm($('fBus').value),m=new Map();
   lanc.forEach(l=>{
@@ -524,36 +523,48 @@ function fabGrupos(){
   return [...m.values()].sort((a,b)=>a[0].data.localeCompare(b[0].data)||norm(a[0].cliente).localeCompare(norm(b[0].cliente)));
 }
 function fabDraw(){
+  $('fTit').textContent='Pedido '+fabCur;
+  $('fTabs').innerHTML=Array.from({length:fabN},(_,i)=>i+1).map(n=>`<button type="button" class="${n===fabCur?'primary':'ghost'}" data-p="${n}">Pedido ${n}</button>`).join('')+'<button type="button" class="ghost" data-novo="1">+ Novo pedido</button>';
   const gs=fabGrupos();
   $('fLista').innerHTML=gs.length?gs.map(g=>{
-    const on=g.every(l=>fabSel.has(l.id)),n=g.reduce((s,l)=>s+l.qtd,0);
-    return `<label class="fab-it"><input type="checkbox" data-g="${esc(g.map(l=>l.id).join(','))}" ${on?'checked':''}><span><b>${esc(g[0].cliente)}</b>${g[0].est?' · '+esc(g[0].est):''}<small>${fmtD(g[0].data)}${g[0].cidade?' · '+esc(g[0].cidade):''} · ${g.map(l=>esc(l.espeto)+' '+fmtQ(l.qtd)).join(', ')}</small></span><b>${fmtQ(n)}</b></label>`;
+    const on=g.every(l=>fabP[l.id]===fabCur),n=g.reduce((s,l)=>s+l.qtd,0);
+    const outros=[...new Set(g.map(l=>fabP[l.id]).filter(p=>p&&p!==fabCur))].sort();
+    return `<label class="fab-it"><input type="checkbox" data-g="${esc(g.map(l=>l.id).join(','))}" ${on?'checked':''}><span><b>${esc(g[0].cliente)}</b>${g[0].est?' · '+esc(g[0].est):''}${outros.length?` <small style="display:inline;color:var(--warn)">(está no Pedido ${outros.join(', ')})</small>`:''}<small>${fmtD(g[0].data)}${g[0].cidade?' · '+esc(g[0].cidade):''} · ${g.map(l=>esc(l.espeto)+' '+fmtQ(l.qtd)).join(', ')}</small></span><b>${fmtQ(n)}</b></label>`;
   }).join(''):'<div class="empty">Nenhuma entrega neste período. Apague as datas para ver todas.</div>';
-  const sel=lanc.filter(l=>fabSel.has(l.id));
-  $('fCont').textContent=sel.length?`Selecionado: ${fmtQ(sel.reduce((s,l)=>s+l.qtd,0))} espetos`:'Nada selecionado';
-  $('fGerar').disabled=!sel.length;$('fGerar').style.opacity=sel.length?1:.5;
+  const cur=fabSel(fabCur),todos=lanc.filter(l=>fabP[l.id]).length;
+  $('fCont').textContent=cur.length?`Pedido ${fabCur}: ${fmtQ(cur.reduce((s,l)=>s+l.qtd,0))} espetos`:'Nada selecionado neste pedido';
+  $('fGerar').disabled=!todos;$('fGerar').style.opacity=todos?1:.5;
 }
-function fabResumo(){
-  const sel=lanc.filter(l=>fabSel.has(l.id)),tot={},cli=new Map();
+function fabAgg(sel){
+  const tot={},cli=new Map();
   sel.forEach(l=>{
     const k=norm(l.espeto);tot[k]=tot[k]||{nome:l.espeto.trim(),q:0};tot[k].q=r2(tot[k].q+l.qtd);
     const c=entKey(l);if(!cli.has(c))cli.set(c,{l,it:{}});
     const o=cli.get(c).it;o[k]=o[k]||{nome:tot[k].nome,q:0};o[k].q=r2(o[k].q+l.qtd);
   });
   const esp=Object.values(tot).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
-  const total=r2(esp.reduce((s,e)=>s+e.q,0));
-  const ds=sel.map(l=>l.data).sort(),d1=ds[0],d2=ds[ds.length-1];
-  const per=d1===d2?fmtD(d1):fmtD(d1)+' a '+fmtD(d2);
-  const ent=cli.size;
-  $('fTb').innerHTML=esp.map(e=>`<tr><td>${esc(e.nome)}</td><td class="n"><b>${fmtQ(e.q)}</b></td></tr>`).join('')
-    +`<tr class="dia"><td><b>Total</b></td><td class="n"><b>${fmtQ(total)}</b></td></tr>`;
-  $('fCl').innerHTML=[...cli.values()].sort((a,b)=>a.l.data.localeCompare(b.l.data)||norm(a.l.cliente).localeCompare(norm(b.l.cliente))).map(c=>{
-    const its=Object.values(c.it).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')),n=r2(its.reduce((s,e)=>s+e.q,0));
-    return `<tr><td>${esc(c.l.cliente)}<small>${fmtD(c.l.data)}${c.l.est?' · '+esc(c.l.est):''}</small></td><td>${its.map(e=>fmtQ(e.q)+' '+esc(e.nome)).join(' · ')}</td><td class="n">${fmtQ(n)}</td></tr>`;
-  }).join('');
-  $('fTx').value=['*PEDIDO PARA A FÁBRICA*','Entregas: '+per+' ('+ent+(ent>1?' clientes)':' cliente)'),'',
-    ...esp.map(e=>e.nome+': '+fmtQ(e.q)),'','*Total: '+fmtQ(total)+' espetos*'].join('\n');
-  $('fMsg').textContent='';
+  return {esp,cli,total:r2(esp.reduce((s,e)=>s+e.q,0))};
+}
+const fabTab=(esp,total)=>`<table><thead><tr><th>Espeto</th><th class="n">Quantidade</th></tr></thead><tbody>`+esp.map(e=>`<tr><td>${esc(e.nome)}</td><td class="n"><b>${fmtQ(e.q)}</b></td></tr>`).join('')+`<tr class="dia"><td><b>Total</b></td><td class="n"><b>${fmtQ(total)}</b></td></tr></tbody></table>`;
+const fabLinhas=(esp,total)=>[...esp.map(e=>e.nome+': '+fmtQ(e.q)),'','*Total: '+fmtQ(total)+' espetos*'];
+function fabResumo(){
+  const nums=Object.values(fabP).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b).filter(n=>fabSel(n).length);
+  const ps=nums.map(n=>fabAgg(fabSel(n)));
+  let html='',txt=[];
+  ps.forEach((p,i)=>{
+    const por=[...p.cli.values()].sort((a,b)=>a.l.data.localeCompare(b.l.data)||norm(a.l.cliente).localeCompare(norm(b.l.cliente))).map(c=>{
+      const its=Object.values(c.it).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')),n=r2(its.reduce((s,e)=>s+e.q,0));
+      return `<tr><td>${esc(c.l.cliente)}<small>${fmtD(c.l.data)}${c.l.est?' · '+esc(c.l.est):''}</small></td><td>${its.map(e=>fmtQ(e.q)+' '+esc(e.nome)).join(' · ')}</td><td class="n">${fmtQ(n)}</td></tr>`;
+    }).join('');
+    html+=`<h3 style="${i?'margin-top:18px':''}">Pedido ${i+1}</h3>${fabTab(p.esp,p.total)}<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">Ver por cliente</summary><table><thead><tr><th>Cliente</th><th>Espetos</th><th class="n">Total</th></tr></thead><tbody>${por}</tbody></table></details>`;
+    txt.push('*PEDIDO '+(i+1)+'*',...fabLinhas(p.esp,p.total),'');
+  });
+  if(ps.length>1){
+    const g=fabAgg(nums.flatMap(n=>fabSel(n)));
+    html+=`<h3 style="margin-top:22px">Compilado de todos os pedidos</h3>${fabTab(g.esp,g.total)}`;
+    txt.push('*COMPILADO (todos os pedidos)*',...fabLinhas(g.esp,g.total));
+  }
+  $('fRes').innerHTML=html;$('fTx').value=txt.join('\n').trim();$('fMsg').textContent='';
 }
 function fabAbrir(){
   if(!$('fDe').value&&!$('fAte').value)$('fDe').value=today();
@@ -562,13 +573,22 @@ function fabAbrir(){
 $('abrirFab').onclick=fabAbrir;
 $('fFechar').onclick=()=>{$('mFab').hidden=true};
 ['fDe','fAte'].forEach(i=>$(i).onchange=fabDraw);$('fBus').oninput=fabDraw;
+$('fTabs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.p)fabCur=+b.dataset.p;
+  else if(b.dataset.novo){
+    if(!fabSel(fabCur).length){$('fCont').textContent='Marque entregas neste pedido antes de criar outro.';return}
+    fabN++;fabCur=fabN;
+  }
+  fabDraw();
+});
 $('fLista').addEventListener('change',e=>{
   const c=e.target.closest('input[data-g]');if(!c)return;
-  c.dataset.g.split(',').forEach(id=>c.checked?fabSel.add(id):fabSel.delete(id));fabDraw();
+  c.dataset.g.split(',').forEach(id=>{if(c.checked)fabP[id]=fabCur;else if(fabP[id]===fabCur)delete fabP[id]});fabDraw();
 });
-$('fTodos').onclick=()=>{fabGrupos().forEach(g=>g.forEach(l=>fabSel.add(l.id)));fabDraw()};
-$('fNenhum').onclick=()=>{fabSel.clear();fabDraw()};
-$('fGerar').onclick=()=>{if(!lanc.some(l=>fabSel.has(l.id)))return;fabResumo();$('fV1').hidden=true;$('fV2').hidden=false};
+$('fTodos').onclick=()=>{fabGrupos().forEach(g=>g.forEach(l=>{fabP[l.id]=fabCur}));fabDraw()};
+$('fNenhum').onclick=()=>{lanc.forEach(l=>{if(fabP[l.id]===fabCur)delete fabP[l.id]});fabDraw()};
+$('fGerar').onclick=()=>{if(!lanc.some(l=>fabP[l.id]))return;fabResumo();$('fV1').hidden=true;$('fV2').hidden=false};
 $('fVolta').onclick=()=>{$('fV2').hidden=true;$('fV1').hidden=false;fabDraw()};
 $('fCopia').onclick=async()=>{
   const t=$('fTx').value;
