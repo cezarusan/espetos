@@ -92,6 +92,7 @@
       <div><label for="qtd">Quantidade</label><input type="number" id="qtd" min="0" step="any" value="1" inputmode="decimal" required></div>
       <div class="c2"><label for="vu">Valor unitário (R$)</label><input type="number" id="vu" min="0" step="0.01" inputmode="decimal" required></div>
     </div>
+    <div class="row" id="rmWrap" style="margin-top:8px" hidden><button type="button" class="ghost" id="rmMain">Remover este item</button></div>
     <div id="extras"></div>
     <div class="row" style="margin-top:10px"><button type="button" class="ghost" id="addItem">+ Outro espeto nesta entrega</button></div>
     <datalist id="dlClientes"></datalist><datalist id="dlEst"></datalist><datalist id="dlCidades"></datalist><datalist id="dlEspetos"></datalist>
@@ -99,6 +100,7 @@
       <span id="pgWrap" class="chk"><label class="chk"><input type="checkbox" id="pago"> Já está pago</label><select id="forma" style="width:auto" hidden><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Transferência</option><option>Boleto</option><option>Outro</option></select></span>
       <span class="total">Total: <span id="fTotal">R$ 0,00</span></span>
       <button type="button" class="ghost" id="cancelar" hidden>Cancelar edição</button>
+      <button type="button" class="danger" id="cancPed" hidden>Cancelar pedido</button>
       <button class="primary" id="salvar">Lançar</button>
     </div>
   </form>
@@ -172,7 +174,7 @@ const normL=l=>{
   if(!l.pagamentos.length&&l.pago)l.pagamentos=[{id:'m'+l.id,data:l.data,valor:r2(l.qtd*l.vu),forma:'Não informado'}];
   return l;
 };
-let lanc=ls('esp_cache',[]).map(normL), queue=ls('esp_fila',[]), editId=null, busy=false, resync=false;
+let lanc=ls('esp_cache',[]).map(normL), queue=ls('esp_fila',[]), editId=null, busy=false, resync=false, pedidoLido=false;
 
 /* ---------- comunicação com a planilha ---------- */
 async function api(body){
@@ -226,11 +228,14 @@ const canon=(f,v)=>{const l=lanc.find(l=>norm(l[f])===norm(v));return l?l[f]:v.t
 
 /* ---------- formulário ---------- */
 function resetForm(){
-  editId=null;$('f').reset();$('data').value=today();$('qtd').value=1;
+  editId=null;pedidoLido=false;$('colarMsg').textContent='';$('f').reset();$('data').value=today();$('qtd').value=1;
   $('extras').innerHTML='';$('addItem').hidden=false;$('pgWrap').hidden=false;$('forma').hidden=true;
   $('fTitle').textContent='Novo lançamento';$('salvar').textContent='Lançar';$('cancelar').hidden=true;calc();
 }
 function calc(){
+  const nx=document.querySelectorAll('#extras .xr').length;
+  $('rmWrap').hidden=!!editId||!(pedidoLido||nx>0);
+  $('cancPed').hidden=!!editId||!pedidoLido;
   let t=(+$('qtd').value||0)*(+$('vu').value||0);
   document.querySelectorAll('#extras .xr').forEach(r=>{t+=(+r.querySelector('.xq').value||0)*(+r.querySelector('.xv').value||0)});
   $('fTotal').textContent=brl(t);
@@ -294,6 +299,14 @@ $('f').addEventListener('submit',e=>{
   resetForm();$('cliente').focus();
 });
 $('cancelar').onclick=resetForm;
+$('cancPed').onclick=()=>{resetForm();$('colarMsg').textContent='Pedido cancelado. Nada foi lançado.'};
+$('rmMain').onclick=()=>{
+  const x=document.querySelector('#extras .xr');
+  if(x){
+    $('espeto').value=x.querySelector('.xe').value;$('qtd').value=x.querySelector('.xq').value;$('vu').value=x.querySelector('.xv').value;
+    x.remove();calc();$('colarMsg').textContent='Item removido.';
+  }else{resetForm();$('colarMsg').textContent='Pedido cancelado. Nada foi lançado.'}
+};
 
 /* ---------- colar pedido do WhatsApp (app Cezaru Espetos Pedidos) ---------- */
 function parsePedido(t){
@@ -331,7 +344,7 @@ $('lerPed').onclick=()=>{
       const v=r.querySelector('.xv');v.value=it.vu;v.required=true;
     }
   });
-  calc();
+  pedidoLido=true;calc();
   const n=p.itens.reduce((s,x)=>s+x.qtd,0),falt=[];
   if(!p.nome)falt.push('cliente');if(!$('est').value)falt.push('estabelecimento');if(!$('cidade').value)falt.push('cidade');
   msg.textContent=p.itens.length+' itens, '+n+' espetos, '+$('fTotal').textContent+(falt.length?' · Falta preencher: '+falt.join(', ')+'.':' · Confira e toque em Lançar.');
@@ -341,7 +354,7 @@ $('lerPed').onclick=()=>{
 $('pago').onchange=()=>{$('forma').hidden=!$('pago').checked};
 
 function edit(id){
-  const l=lanc.find(x=>x.id===id);if(!l)return;editId=id;
+  const l=lanc.find(x=>x.id===id);if(!l)return;editId=id;pedidoLido=false;
   $('data').value=l.data;$('cliente').value=l.cliente;$('est').value=l.est||'';$('cidade').value=l.cidade||'';
   $('espeto').value=l.espeto;$('qtd').value=l.qtd;$('vu').value=l.vu;
   $('extras').innerHTML='';$('addItem').hidden=true;$('pgWrap').hidden=true;$('fTitle').textContent='Editando lançamento';$('salvar').textContent='Salvar alterações';$('cancelar').hidden=false;calc();
