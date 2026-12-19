@@ -63,6 +63,11 @@
   .hist td,.hist th{padding:6px 4px;font-size:13px}
   .kv{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
   .kv span{font-size:13px;color:var(--mut)} .kv b{display:block;font-size:17px;color:var(--ink)}
+  .fab-list{max-height:46vh;overflow:auto;border-top:1px solid var(--line)}
+  .fab-it{display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer;margin:0;font-size:15px;color:var(--ink)}
+  .fab-it input{width:auto;flex:none;transform:scale(1.35);margin:0 4px}
+  .fab-it span{flex:1}.fab-it small{display:block;color:var(--mut);font-size:12px}
+  .fab-tx{width:100%;min-height:170px;font-family:ui-monospace,Consolas,monospace;font-size:14px}
   @media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}.grid .c2,.grid .c3{grid-column:span 2}.cards{grid-template-columns:1fr}.hide-m{display:none}.total{margin-left:0;width:100%}}
 </style>
 </head>
@@ -73,6 +78,11 @@
     <div class="stat"><small>Total vendido</small><b id="sTot">R$ 0,00</b></div>
     <div class="stat rec"><small>Recebido</small><b id="sRec">R$ 0,00</b></div>
     <div class="stat pend"><small>A receber</small><b id="sPen">R$ 0,00</b></div>
+  </div>
+
+  <div class="box" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <button type="button" class="primary" id="abrirFab">Pedido para a fábrica</button>
+    <small style="color:var(--mut)">Escolha as entregas dos clientes e gere o resumo do que pedir.</small>
   </div>
 
   <div class="box" id="colarBox">
@@ -140,6 +150,30 @@
   <input type="password" id="dpw" autocomplete="off" placeholder="Senha">
   <p id="derr" style="color:#b91c1c;font-size:13px;margin:6px 0 0" hidden>Senha incorreta.</p>
   <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="mNo">Cancelar</button><button type="button" class="danger" id="mYes">Excluir</button></div>
+</div></div>
+<div class="modal" id="mFab" hidden><div class="in wide" style="max-width:640px">
+  <div id="fV1">
+    <h3>Pedido para a fábrica</h3>
+    <p style="margin:0 0 10px;color:var(--mut);font-size:13px">Marque as entregas dos clientes que entram neste pedido.</p>
+    <div class="grid" style="margin-bottom:8px">
+      <div class="c2"><label for="fDe">Entregas a partir de</label><input type="date" id="fDe"></div>
+      <div class="c2"><label for="fAte">até</label><input type="date" id="fAte"></div>
+      <div class="c2"><label for="fBus">Buscar</label><input id="fBus" placeholder="Cliente, cidade"></div>
+    </div>
+    <div class="row" style="margin:0 0 8px"><button type="button" class="ghost" id="fTodos">Marcar todos</button><button type="button" class="ghost" id="fNenhum">Limpar</button><small id="fCont" style="color:var(--mut)"></small></div>
+    <div class="fab-list" id="fLista"></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="fFechar">Fechar</button><button type="button" class="primary" id="fGerar">Gerar resumo</button></div>
+  </div>
+  <div id="fV2" hidden>
+    <h3>Resumo para a fábrica</h3>
+    <table><thead><tr><th>Espeto</th><th class="n">Quantidade</th></tr></thead><tbody id="fTb"></tbody></table>
+    <h3 style="margin-top:16px">Por cliente</h3>
+    <table><thead><tr><th>Cliente</th><th>Espetos</th><th class="n">Total</th></tr></thead><tbody id="fCl"></tbody></table>
+    <h3 style="margin-top:16px">Texto para enviar</h3>
+    <textarea id="fTx" class="fab-tx" readonly></textarea>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="fVolta">Voltar</button><button type="button" class="ghost" id="fCopia">Copiar texto</button><button type="button" class="primary" id="fZap">Enviar no WhatsApp</button></div>
+    <small id="fMsg" style="color:var(--ok)"></small>
+  </div>
 </div></div>
 <div class="modal" id="mKey" hidden><div class="in">
   <form id="kf">
@@ -475,6 +509,73 @@ $('tb').addEventListener('click',e=>{
 });
 $('devList').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){$('busca').value=c;$('fStatus').value='a';render()}});
 $('busca').oninput=render;$('fStatus').onchange=render;
+
+/* ---------- pedido para a fábrica ---------- */
+const fmtQ=n=>String(r2(n)).replace('.',',');
+let fabSel=new Set();
+const entKey=l=>l.data+'|'+norm(l.cliente)+'|'+norm(l.est);
+function fabGrupos(){
+  const de=$('fDe').value,ate=$('fAte').value,q=norm($('fBus').value),m=new Map();
+  lanc.forEach(l=>{
+    if((de&&l.data<de)||(ate&&l.data>ate))return;
+    if(q&&!norm(l.cliente+' '+l.est+' '+l.cidade).includes(q))return;
+    const k=entKey(l);if(!m.has(k))m.set(k,[]);m.get(k).push(l);
+  });
+  return [...m.values()].sort((a,b)=>a[0].data.localeCompare(b[0].data)||norm(a[0].cliente).localeCompare(norm(b[0].cliente)));
+}
+function fabDraw(){
+  const gs=fabGrupos();
+  $('fLista').innerHTML=gs.length?gs.map(g=>{
+    const on=g.every(l=>fabSel.has(l.id)),n=g.reduce((s,l)=>s+l.qtd,0);
+    return `<label class="fab-it"><input type="checkbox" data-g="${esc(g.map(l=>l.id).join(','))}" ${on?'checked':''}><span><b>${esc(g[0].cliente)}</b>${g[0].est?' · '+esc(g[0].est):''}<small>${fmtD(g[0].data)}${g[0].cidade?' · '+esc(g[0].cidade):''} · ${g.map(l=>esc(l.espeto)+' '+fmtQ(l.qtd)).join(', ')}</small></span><b>${fmtQ(n)}</b></label>`;
+  }).join(''):'<div class="empty">Nenhuma entrega neste período. Apague as datas para ver todas.</div>';
+  const sel=lanc.filter(l=>fabSel.has(l.id));
+  $('fCont').textContent=sel.length?`Selecionado: ${fmtQ(sel.reduce((s,l)=>s+l.qtd,0))} espetos`:'Nada selecionado';
+  $('fGerar').disabled=!sel.length;$('fGerar').style.opacity=sel.length?1:.5;
+}
+function fabResumo(){
+  const sel=lanc.filter(l=>fabSel.has(l.id)),tot={},cli=new Map();
+  sel.forEach(l=>{
+    const k=norm(l.espeto);tot[k]=tot[k]||{nome:l.espeto.trim(),q:0};tot[k].q=r2(tot[k].q+l.qtd);
+    const c=entKey(l);if(!cli.has(c))cli.set(c,{l,it:{}});
+    const o=cli.get(c).it;o[k]=o[k]||{nome:tot[k].nome,q:0};o[k].q=r2(o[k].q+l.qtd);
+  });
+  const esp=Object.values(tot).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  const total=r2(esp.reduce((s,e)=>s+e.q,0));
+  const ds=sel.map(l=>l.data).sort(),d1=ds[0],d2=ds[ds.length-1];
+  const per=d1===d2?fmtD(d1):fmtD(d1)+' a '+fmtD(d2);
+  const ent=cli.size;
+  $('fTb').innerHTML=esp.map(e=>`<tr><td>${esc(e.nome)}</td><td class="n"><b>${fmtQ(e.q)}</b></td></tr>`).join('')
+    +`<tr class="dia"><td><b>Total</b></td><td class="n"><b>${fmtQ(total)}</b></td></tr>`;
+  $('fCl').innerHTML=[...cli.values()].sort((a,b)=>a.l.data.localeCompare(b.l.data)||norm(a.l.cliente).localeCompare(norm(b.l.cliente))).map(c=>{
+    const its=Object.values(c.it).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')),n=r2(its.reduce((s,e)=>s+e.q,0));
+    return `<tr><td>${esc(c.l.cliente)}<small>${fmtD(c.l.data)}${c.l.est?' · '+esc(c.l.est):''}</small></td><td>${its.map(e=>fmtQ(e.q)+' '+esc(e.nome)).join(' · ')}</td><td class="n">${fmtQ(n)}</td></tr>`;
+  }).join('');
+  $('fTx').value=['*PEDIDO PARA A FÁBRICA*','Entregas: '+per+' ('+ent+(ent>1?' clientes)':' cliente)'),'',
+    ...esp.map(e=>e.nome+': '+fmtQ(e.q)),'','*Total: '+fmtQ(total)+' espetos*'].join('\n');
+  $('fMsg').textContent='';
+}
+function fabAbrir(){
+  if(!$('fDe').value&&!$('fAte').value)$('fDe').value=today();
+  $('fV1').hidden=false;$('fV2').hidden=true;$('mFab').hidden=false;fabDraw();
+}
+$('abrirFab').onclick=fabAbrir;
+$('fFechar').onclick=()=>{$('mFab').hidden=true};
+['fDe','fAte'].forEach(i=>$(i).onchange=fabDraw);$('fBus').oninput=fabDraw;
+$('fLista').addEventListener('change',e=>{
+  const c=e.target.closest('input[data-g]');if(!c)return;
+  c.dataset.g.split(',').forEach(id=>c.checked?fabSel.add(id):fabSel.delete(id));fabDraw();
+});
+$('fTodos').onclick=()=>{fabGrupos().forEach(g=>g.forEach(l=>fabSel.add(l.id)));fabDraw()};
+$('fNenhum').onclick=()=>{fabSel.clear();fabDraw()};
+$('fGerar').onclick=()=>{if(!lanc.some(l=>fabSel.has(l.id)))return;fabResumo();$('fV1').hidden=true;$('fV2').hidden=false};
+$('fVolta').onclick=()=>{$('fV2').hidden=true;$('fV1').hidden=false;fabDraw()};
+$('fCopia').onclick=async()=>{
+  const t=$('fTx').value;
+  try{await navigator.clipboard.writeText(t)}catch{$('fTx').select();document.execCommand('copy')}
+  $('fMsg').textContent='Texto copiado.';
+};
+$('fZap').onclick=()=>{window.open('https://wa.me/?text='+encodeURIComponent($('fTx').value),'_blank')};
 
 resetForm();render();sync();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
