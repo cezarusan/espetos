@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cezaru Espetos Pedidos</title>
+<meta name="claude:search" content="App de pedidos de espetinhos congelados da Cezaru Espetos em múltiplos de 5, com cardápio por categoria, escolha rápida de quantidade (5 a 100), total em reais e envio do pedido por WhatsApp. Parecido com um cardápio digital de delivery.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f3a78">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: coluna única de cardápio, barra de total fixa embaixo */
+  --bg:#0f3a78; --card:rgba(255,255,255,.09); --line:rgba(255,255,255,.22); --text:#f2f7ff; --muted:#b4c9e6;
+  --ember:#7fd0ff; --ember-ink:#04203f; --ok:#7bd88f; --field:rgba(4,25,60,.55);
+  --display:'Barlow Condensed',Impact,sans-serif; --body:'Barlow',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:#0f3a78}
+body{background:linear-gradient(160deg,#0a2a5e 0%,#12449a 55%,#2a73c9 100%) fixed;min-height:100%}
+html,body{margin:0;color:var(--text);font-family:var(--body);font-size:16px;line-height:1.4}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:560px;margin:0 auto;padding:0 16px 140px}
+header{padding:28px 0 8px}
+header h1{font-family:var(--display);font-size:44px;line-height:1;margin:0;letter-spacing:.5px;text-transform:uppercase}
+header h1 span{color:var(--ember)}
+header p{margin:8px 0 0;color:var(--muted)}
+.rule{margin:14px 0 0;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:14px}
+</style>
+<div class="wrap">
+<header>
+  <h1>Cezaru <span>Espetos</span></h1>
+  <p>Monte seu pedido e envie direto pelo WhatsApp.</p>
+  <div class="rule">Vendemos em múltiplos de 5 espetos por sabor. Toque na quantidade para escolher.</div>
+</header>
+
+<style>
+.cat{margin-top:28px}
+.cat-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:2px solid var(--ember);padding-bottom:6px}
+.cat-head h2{font-family:var(--display);font-size:26px;margin:0;text-transform:uppercase;letter-spacing:.5px}
+.cat-head .pr{font-family:var(--display);font-size:22px;color:var(--ember);white-space:nowrap}
+.cat-head small{display:block;color:var(--muted);font-family:var(--body);font-size:13px;letter-spacing:0}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;transition:border-color .15s}
+.item.on{border-color:var(--ember)}
+.item-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.name{font-weight:600}
+.item .name{font-size:19px;font-weight:700;line-height:1.25;color:#fff}
+.item .name em{font-style:normal;font-size:inherit;font-weight:inherit;color:inherit}
+.name em{font-style:normal;font-weight:400;color:var(--muted)}
+.sub{font-variant-numeric:tabular-nums;color:var(--ember);font-weight:600;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{min-width:46px;height:40px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600;font-variant-numeric:tabular-nums}
+.chip:hover{border-color:var(--muted)}
+.chip.sel{background:var(--ember);border-color:var(--ember);color:var(--ember-ink)}
+.step{display:flex;align-items:center;gap:6px;margin-top:10px}
+.step button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:20px;font-weight:600}
+.step button:disabled{opacity:.35;cursor:default}
+.step .q{min-width:92px;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.step .clear{margin-left:auto;width:auto;padding:0 12px;font-size:14px;font-weight:500;color:var(--muted)}
+</style>
+<main id="menu"></main>
+
+<style>
+#checkout{margin-top:36px;background:rgba(4,25,60,.45);border:1px solid var(--line);border-radius:14px;padding:16px}
+#checkout h2{font-family:var(--display);font-size:28px;margin:0 0 10px;text-transform:uppercase}
+.lines{list-style:none;margin:0;padding:0}
+.lines li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.lines .n{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.empty{color:var(--muted)}
+.tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;font-family:var(--display);font-size:28px}
+.tot b{color:var(--ember);font-variant-numeric:tabular-nums}
+.field{display:block;margin-top:14px}
+.field span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.field input,.field textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.seg{display:flex;gap:8px;margin-top:14px}
+.seg button{flex:1;height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
+.seg button.sel{background:var(--ember);border-color:var(--ember);color:var(--ember-ink)}
+.send{display:flex;align-items:center;justify-content:center;width:100%;height:52px;margin-top:18px;border-radius:12px;background:var(--ember);color:var(--ember-ink);font-weight:700;font-size:17px;text-decoration:none;border:0;cursor:pointer}
+.send[aria-disabled="true"]{opacity:.4;pointer-events:none}
+.alt{width:100%;height:44px;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:transparent;cursor:pointer}
+.note{margin-top:8px;font-size:13px;color:var(--muted);min-height:18px}
+</style>
+<section id="checkout" aria-labelledby="ck-h">
+  <h2 id="ck-h">Seu pedido</h2>
+  <ul class="lines" id="lines"></ul>
+  <div class="tot"><span>Total</span><b id="total">R$ 0,00</b></div>
+  <label class="field" for="cli"><span>Seu nome</span><input id="cli" autocomplete="name"></label>
+  <label class="field" for="cid"><span>Cidade</span><input id="cid" autocomplete="address-level2"></label>
+  <label class="field" for="obs"><span>Observação (opcional)</span><textarea id="obs" rows="2" placeholder="Ex.: ponto da carne, horário"></textarea></label>
+  <a class="send" id="send" href="#" target="_blank" rel="noopener" aria-disabled="true">Enviar pedido pelo WhatsApp</a>
+  <button type="button" class="alt" id="copy">Copiar pedido</button>
+  <div class="note" id="note"></div>
+</section>
+</div>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(6,28,66,.94);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar-in{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bar .t{font-variant-numeric:tabular-nums}
+.bar .t small{display:block;color:var(--muted);font-size:13px}
+.bar .t b{font-family:var(--display);font-size:26px;color:var(--ember)}
+.bar button{height:46px;padding:0 20px;border-radius:12px;border:0;background:var(--ember);color:var(--ember-ink);font-weight:700;cursor:pointer}
+</style>
+<div class="bar"><div class="bar-in">
+  <div class="t"><small id="bar-n">0 espetos</small><b id="bar-t">R$ 0,00</b></div>
+  <button type="button" id="go">Ver pedido</button>
+</div></div>
+
+<style>
+#ov{position:fixed;inset:0;background:rgba(3,15,38,.82);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+#ov[hidden]{display:none}
+.sheet{width:100%;max-width:560px;max-height:92%;overflow:auto;background:#0d2f66;border:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h2{font-family:var(--display);font-size:28px;margin:0;text-transform:uppercase}
+.sheet .who{color:var(--muted);margin:2px 0 8px}
+.sheet .cathd{font-family:var(--display);font-size:20px;color:var(--ember);margin:14px 0 2px;text-transform:uppercase}
+</style>
+<div id="ov" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ov-h">
+  <h2 id="ov-h">Relação do pedido</h2>
+  <div class="who" id="ov-who"></div>
+  <div id="ov-list"></div>
+  <div class="tot"><span id="ov-n"></span><b id="ov-t"></b></div>
+  <div class="note">Confirme o envio na tela do WhatsApp.</div>
+  <button type="button" class="alt" id="ov-close">Voltar ao pedido</button>
+  <button type="button" class="alt" id="ov-new">Novo pedido</button>
+</div></div>
+
+<script>
+var WHATS = '5518991240229';
+// URL do Apps Script (Implantar > App da Web). Vazio = só WhatsApp, sem salvar na planilha.
+var API = '';
+var QTYS = [5,10,20,30,40,50,100];
+var CATS = [
+ {id:'kaf', nome:'Kaftas Recheadas', peso:'145g', preco:7.75, itens:[
+  ['Kafta de Carne','com Queijo Minas','#4da3ff'],['Kafta de Cupim','com Bacon e Queijo Minas','#5be37d'],['Kafta de Cupim','com Bacon, Queijo Minas e Pimenta Bodinha 🌶️','#ffe14d'],
+  ['Kafta de Frango','com Queijo Minas','#ffffff'],['Kafta de Costela','com Queijo Minas (Pimenta Biquinho) 🌶️','#ff9a3c']]},
+ {id:'med', nome:'Medalhões', peso:'145g', preco:8.00, itens:[
+  ['Medalhão de Frango','Tradicional','#ffffff'],['Medalhão de Frango','com Queijo Minas','#ffe14d'],['Medalhão de Costela','com Queijo Minas','#ff9a3c'],
+  ['Medalhão de Kibe','com Queijo Minas','#4da3ff'],['Medalhão de Romeu e Julieta','🧀🍓','#c79bff']]},
+ {id:'esp', nome:'Espetos Especiais', peso:'130g', preco:7.75, itens:[
+  ['Carne','Tradicional',null,true],['Cupim Grill','Tradicional','#ffffff'],['Cupim Grill','na Mostarda','#ffe14d'],['Cupim Grill','na Pimenta Bodinha 🌶️',null,true],
+  ['Costela sem osso','Tradicional','#4da3ff'],['Costela sem osso','na Mostarda','#ffe14d'],['Costela sem osso','na Pimenta Bodinha 🌶️',null,true],
+  ['Panceta','Tradicional','#ffffff'],['Panceta','na Mostarda','#ffe14d']]}
+];
+var q = {}; // id -> quantidade
+var $ = function(i){return document.getElementById(i)};
+var brl = function(v){return 'R$ ' + v.toFixed(2).replace('.',',')};
+
+CATS.forEach(function(c){ c.itens = c.itens.map(function(it,i){return {id:c.id+i, sabor:it[0], var:it[1], cor:it[2], oculto:!!it[3], cat:c}}).filter(function(it){return !it.oculto}); });
+
+function lista(){ var r=[]; CATS.forEach(function(c){c.itens.forEach(function(it){ if(q[it.id]) r.push(it); });}); return r; }
+
+function build(){
+  var h='';
+  CATS.forEach(function(c){
+    h+='<section class="cat"><div class="cat-head"><h2>'+c.nome+'<small>'+c.peso+' cada</small></h2><span class="pr">'+brl(c.preco)+'</span></div>';
+    c.itens.forEach(function(it){
+      h+='<div class="item '+c.id+'" id="i-'+it.id+'"><div class="item-top"><div class="name"'+(it.cor?' style="color:'+it.cor+';background:rgba(4,25,60,.8);padding:4px 10px;border-radius:8px"':'')+'>'+it.sabor+' <em>'+it.var+'</em></div><div class="sub" id="s-'+it.id+'"></div></div>'+
+      '<div class="chips" role="group" aria-label="Quantidade de '+it.sabor+' '+it.var+'">'+
+      QTYS.map(function(n){return '<button type="button" class="chip" data-id="'+it.id+'" data-q="'+n+'">'+n+'</button>'}).join('')+
+      '</div><div class="step"><button type="button" data-id="'+it.id+'" data-d="-5" aria-label="Menos 5">−</button><span class="q" id="q-'+it.id+'"></span>'+
+      '<button type="button" data-id="'+it.id+'" data-d="5" aria-label="Mais 5">+</button><button type="button" class="clear" data-id="'+it.id+'" data-q="0">Limpar</button></div></div>';
+    });
+    h+='</section>';
+  });
+  $('menu').innerHTML=h;
+}
+
+function pedidoTexto(){
+  var L=['*PEDIDO BIG ESPETOS*',''];
+  CATS.forEach(function(c){
+    var its=c.itens.filter(function(it){return q[it.id]});
+    if(!its.length) return;
+    L.push('*'+c.nome+'* ('+brl(c.preco)+' cada)');
+    its.forEach(function(it){ L.push('▫️ '+q[it.id]+'x '+it.sabor+' '+it.var+' = '+brl(q[it.id]*c.preco)); });
+    L.push('');
+  });
+  var tot=0,n=0; lista().forEach(function(it){tot+=q[it.id]*it.cat.preco;n+=q[it.id]});
+  L.push('*Total: '+n+' espetos = '+brl(tot)+'*','');
+  var nome=$('cli').value.trim(), obs=$('obs').value.trim(), cid=$('cid').value.trim();
+  if(nome) L.push('Nome: '+nome);
+  if(cid) L.push('Cidade: '+cid);
+  if(obs) L.push('Obs.: '+obs);
+  return L.join('\n');
+}
+
+function render(){
+  var tot=0,n=0;
+  CATS.forEach(function(c){c.itens.forEach(function(it){
+    var v=q[it.id]||0; tot+=v*c.preco; n+=v;
+    $('i-'+it.id).classList.toggle('on',v>0);
+    $('s-'+it.id).textContent=v?brl(v*c.preco):'';
+    $('q-'+it.id).textContent=v?v+' espetos':'0';
+    var box=$('i-'+it.id);
+    box.querySelectorAll('.chip').forEach(function(b){b.classList.toggle('sel',+b.dataset.q===v)});
+    box.querySelector('[data-d="-5"]').disabled=v<=0;
+  });});
+  $('bar-n').textContent=n+(n===1?' espeto':' espetos');
+  $('bar-t').textContent=brl(tot);
+  $('total').textContent=brl(tot);
+  var ls=lista();
+  $('lines').innerHTML=ls.length?ls.map(function(it){return '<li><span>'+q[it.id]+'x '+it.sabor+' <span style="color:var(--muted)">'+it.var+'</span></span><span class="n">'+brl(q[it.id]*it.cat.preco)+'</span></li>'}).join(''):'<li class="empty">Nenhum espeto escolhido ainda.</li>';
+  var ok=n>0 && $('cli').value.trim() && $('cid').value.trim();
+  var a=$('send');
+  a.setAttribute('aria-disabled',ok?'false':'true');
+  a.href=ok?'https://wa.me/'+WHATS+'?text='+encodeURIComponent(pedidoTexto()):'#';
+  $('note').textContent=n===0?'Escolha ao menos 5 espetos.':(!$('cli').value.trim()?'Informe seu nome para enviar.':(!$('cid').value.trim()?'Informe sua cidade.':''));
+}
+
+document.addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.id){
+    var id=b.dataset.id, cur=q[id]||0;
+    if(b.dataset.q!==undefined){ var v=+b.dataset.q; q[id]=(v===cur&&v>0)?0:v; }
+    else if(b.dataset.d){ q[id]=Math.max(0,Math.min(500,cur+ +b.dataset.d)); }
+    render();
+  }
+});
+$('go').onclick=function(){ $('checkout').scrollIntoView({behavior:'smooth'}); };
+['cli','cid','obs'].forEach(function(i){ $(i).addEventListener('input',function(){ try{localStorage.setItem('be_'+i,$(i).value)}catch(x){} render(); }); });
+$('copy').onclick=function(){
+  var t=pedidoTexto();
+  try{ navigator.clipboard.writeText(t).then(function(){$('note').textContent='Pedido copiado.'},function(){$('note').textContent='Não foi possível copiar.'}); }
+  catch(x){ $('note').textContent='Não foi possível copiar.'; }
+};
+$('send').addEventListener('click',function(e){
+  if(this.getAttribute('aria-disabled')==='true'){ e.preventDefault(); return; }
+  var h='',tot=0,n=0;
+  CATS.forEach(function(c){
+    var its=c.itens.filter(function(it){return q[it.id]}); if(!its.length) return;
+    h+='<div class="cathd">'+c.nome+'</div><ul class="lines">'+its.map(function(it){tot+=q[it.id]*c.preco;n+=q[it.id];return '<li><span>'+q[it.id]+'x '+it.sabor+' <span style="color:var(--muted)">'+it.var+'</span></span><span class="n">'+brl(q[it.id]*c.preco)+'</span></li>'}).join('')+'</ul>';
+  });
+  salvar(n,tot);
+  $('ov-list').innerHTML=h; $('ov-n').textContent=n+' espetos'; $('ov-t').textContent=brl(tot);
+  $('ov-who').textContent=$('cli').value.trim()+' · '+$('cid').value.trim();
+  $('ov').hidden=false;
+});
+function salvar(n,tot){
+  if(!API) return;
+  var itens=lista().map(function(it){return {categoria:it.cat.nome,nome:it.sabor+' '+it.var,qtd:q[it.id],preco:it.cat.preco,subtotal:q[it.id]*it.cat.preco}});
+  var body={tipo:'pedido',id:'P'+Date.now().toString(36).toUpperCase(),cliente:$('cli').value.trim(),cidade:$('cid').value.trim(),obs:$('obs').value.trim(),qtd:n,total:tot,itens:itens};
+  try{ fetch(API,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}); }catch(x){}
+}
+$('ov-close').onclick=function(){ $('ov').hidden=true; };
+$('ov-new').onclick=function(){ q={}; $('obs').value=''; $('ov').hidden=true; render(); window.scrollTo(0,0); };
+
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
+build();
+try{ $('cli').value=localStorage.getItem('be_cli')||localStorage.getItem('be_nome')||''; $('cid').value=localStorage.getItem('be_cid')||''; }catch(x){}
+render();
+</script>
+</body>
+</html>
