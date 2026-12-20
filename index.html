@@ -63,6 +63,12 @@
   .hist td,.hist th{padding:6px 4px;font-size:13px}
   .kv{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}
   .kv span{font-size:13px;color:var(--mut)} .kv b{display:block;font-size:17px;color:var(--ink)}
+  .tag.en{background:#dbeafe;color:#1e40af}
+  .tag.ea{background:#f1f5f9;color:#475569;border:1px dashed #94a3b8}
+  .neg{color:#b91c1c;font-weight:700}
+  #mConfirm{z-index:8}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1f2328;color:#fff;padding:11px 16px;border-radius:10px;font-size:14px;z-index:20;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  #toast[hidden]{display:none}
   .fab-list{max-height:46vh;overflow:auto;border-top:1px solid var(--line)}
   .fab-it{display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer;margin:0;font-size:15px;color:var(--ink)}
   .fab-it input{width:auto;flex:none;transform:scale(1.35);margin:0 4px}
@@ -82,6 +88,7 @@
 
   <div class="box" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
     <button type="button" class="primary" id="abrirFab">Pedido para a fábrica</button>
+    <button type="button" class="ghost" id="abrirEst">Estoque</button>
     <small style="color:var(--mut)">Escolha as entregas dos clientes e gere o resumo do que pedir.</small>
   </div>
 
@@ -174,6 +181,26 @@
     <small id="fMsg" style="color:var(--ok)"></small>
   </div>
 </div></div>
+<div class="modal" id="mEst" hidden><div class="in wide" style="max-width:680px">
+  <h3>Estoque de espetos congelados</h3>
+  <p id="eAviso" style="background:#fef3c7;color:#92400e;border-radius:8px;padding:10px;font-size:13px;margin:0 0 10px" hidden>O script da planilha ainda não tem o estoque (versão 2). Enquanto ele não for atualizado, o botão Entregue e as entradas ficam bloqueados.</p>
+  <table class="hist"><thead><tr><th>Espeto</th><th class="n">Entrou</th><th class="n">Vendido</th><th class="n">Ajuste</th><th class="n">Saldo</th></tr></thead><tbody id="eTb"></tbody></table>
+  <small style="color:var(--mut);display:block;margin-top:6px">Vendido = entregas marcadas como Entregue. Saldo = Entrou + Ajuste − Vendido.</small>
+  <form id="ef" style="margin-top:14px">
+    <h3>Lançar entrada ou ajuste</h3>
+    <div class="grid">
+      <div class="c2"><label for="eData">Data</label><input type="date" id="eData" required></div>
+      <div class="c2"><label for="eEsp">Espeto</label><input id="eEsp" list="dlEspetos" placeholder="Espeto" required></div>
+      <div><label for="eQtd">Quantidade</label><input type="number" id="eQtd" min="0.01" step="any" inputmode="decimal" required></div>
+      <div class="c3"><label for="eTipo">Tipo</label><select id="eTipo"><option value="ent">Entrada (chegou da fábrica)</option><option value="aj+">Ajuste: sobrou a mais (soma)</option><option value="aj-">Ajuste: perda ou falta (tira)</option></select></div>
+    </div>
+    <div class="row" style="justify-content:flex-end"><button class="primary">Lançar no estoque</button></div>
+  </form>
+  <h3 style="margin-top:16px">Movimentos</h3>
+  <table class="hist"><thead><tr><th>Data</th><th>Espeto</th><th class="n">Qtd</th><th>Origem</th><th></th></tr></thead><tbody id="eMov"></tbody></table>
+  <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="eFechar">Fechar</button></div>
+</div></div>
+<div id="toast" hidden></div>
 <div class="modal" id="mKey" hidden><div class="in">
   <form id="kf">
     <p><b>Senha de sincronização</b><br><small>Digite a senha que você definiu no script da planilha. Ela fica salva só neste aparelho.</small></p>
@@ -204,9 +231,11 @@ const estado=l=>falta(l)<0.005?'p':(pagoV(l)>0?'c':'a');
 const fmtD=d=>String(d).split('-').reverse().join('/');
 const normL=l=>{
   if(!Array.isArray(l.pagamentos))l.pagamentos=[];
+  l.entregue=!!l.entregue;
   if(!l.pagamentos.length&&l.pago)l.pagamentos=[{id:'m'+l.id,data:l.data,valor:r2(l.qtd*l.vu),forma:'Não informado'}];
   return l;
 };
+let ent=ls('esp_ent',[]), estOk=!!ls('esp_v2',false);
 let lanc=ls('esp_cache',[]).map(normL), queue=ls('esp_fila',[]), editId=null, busy=false, resync=false, pedidoLido=false;
 
 /* ---------- comunicação com a planilha ---------- */
@@ -229,11 +258,16 @@ async function sync(){
   try{
     while(queue.length){
       const op=queue[0];
-      await api(op.op==='save'?{action:'save',item:op.item}:{action:'delete',id:op.id});
+      await api(op.op==='save'?{action:'save',item:op.item}:op.op==='esave'?{action:'saveEst',item:op.item}:op.op==='edel'?{action:'deleteEst',id:op.id}:{action:'delete',id:op.id});
       queue.shift();lset('esp_fila',queue);
     }
     const j=await api({action:'list'});
-    if(!queue.length){lanc=j.items.map(normL);lset('esp_cache',lanc);render()}
+    if(!queue.length){
+      lanc=j.items.map(normL);lset('esp_cache',lanc);
+      estOk=(j.v||0)>=2;lset('esp_v2',estOk);
+      if(estOk&&Array.isArray(j.entradas)){ent=j.entradas;lset('esp_ent',ent)}
+      render();
+    }
     setStatus('☁️ Sincronizado');
   }catch(e){
     setStatus(queue.length?`⚠️ Sem conexão (${queue.length} a enviar)`:'⚠️ Sem conexão');
@@ -320,7 +354,7 @@ $('f').addEventListener('submit',e=>{
   const ant=editId?lanc.find(x=>x.id===editId):null, pagoAgora=!editId&&$('pago').checked, forma=$('forma').value;
   const t0=Date.now();
   linhas.forEach((li,k)=>{
-    const item={id:editId||String(t0+k),...base,...li,pagamentos:ant?ant.pagamentos:[]};
+    const item={id:editId||String(t0+k),...base,...li,pagamentos:ant?ant.pagamentos:[],entregue:ant?!!ant.entregue:false};
     if(pagoAgora){const v=r2(item.qtd*item.vu);if(v>0)item.pagamentos=[{id:String(t0+k)+'p',data:today(),valor:v,forma}]}
     item.pago=estado(item)==='p';
     const i=lanc.findIndex(x=>x.id===item.id);
@@ -483,7 +517,7 @@ function render(){
     <td>${fmtD(l.data)}</td>
     <td>${esc(l.cliente)}<small>${esc(l.est)}${l.cidade?' · '+esc(l.cidade):''}</small></td><td>${esc(l.espeto)}</td>
     <td class="n hide-m">${l.qtd}</td><td class="n hide-m">${brl(l.vu)}</td><td class="n"><b>${brl(tot(l))}</b></td>
-    <td><button type="button" class="tag ${e}" data-t="${esc(l.id)}" title="Pagamentos">${tg}</button></td>
+    <td><button type="button" class="tag ${e}" data-t="${esc(l.id)}" title="Pagamentos">${tg}</button><br><button type="button" class="tag ${l.entregue?'en':'ea'}" data-en="${esc(l.id)}" style="margin-top:5px">${l.entregue?'Entregue ✓':'A entregar'}</button></td>
     <td style="white-space:nowrap"><button type="button" class="ico" data-e="${esc(l.id)}" title="Editar">✏️</button><button type="button" class="ico" data-d="${esc(l.id)}" title="Excluir">🗑️</button></td></tr>`;
   };
   let html='',i=0;
@@ -497,21 +531,74 @@ function render(){
       const k=chave(dia[j]),g=[];
       while(j<dia.length&&chave(dia[j])===k)g.push(dia[j++]);
       html+=g.map(linha).join('');
-      if(g.length>1){const f=sum(g,falta);html+=`<tr class="sub"><td></td><td colspan="4">Total da entrega · ${esc(g[0].cliente)}</td><td class="n"><b>${brl(sum(g,tot))}</b></td><td colspan="2">${f>0?'falta '+brl(f):'quitado'}</td></tr>`}
+      if(g.length>1){const f=sum(g,falta);html+=`<tr class="sub"><td></td><td colspan="4">Total da entrega · ${esc(g[0].cliente)}</td><td class="n"><b>${brl(sum(g,tot))}</b></td><td colspan="2">${f>0?'falta '+brl(f):'quitado'}<br><button type="button" class="tag ${g.every(x=>x.entregue)?'en':'ea'}" data-eng="${esc(g.map(x=>x.id).join(','))}" style="margin-top:5px">${g.every(x=>x.entregue)?'Tudo entregue ✓':'Marcar tudo entregue'}</button></td></tr>`}
     }
   }
   $('tb').innerHTML=html||'<tr><td colspan="8" class="empty">Nenhum lançamento.</td></tr>';
+  if(!$('mEst').hidden)estDraw();
 }
 $('tb').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.t)openPay(b.dataset.t);else if(b.dataset.e)edit(b.dataset.e);else if(b.dataset.d)del(b.dataset.d);
+  else if(b.dataset.en){const l=lanc.find(x=>x.id===b.dataset.en);if(l)toggleEnt([l.id],!l.entregue)}
+  else if(b.dataset.eng){const ids=b.dataset.eng.split(',');toggleEnt(ids,!ids.every(i=>(lanc.find(x=>x.id===i)||{}).entregue))}
 });
 $('devList').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){$('busca').value=c;$('fStatus').value='a';render()}});
 $('busca').oninput=render;$('fStatus').onchange=render;
 
+/* ---------- estoque de espetos congelados ---------- */
+let toastT;
+function toast(t){const x=$('toast');x.textContent=t;x.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{x.hidden=true},4500)}
+function saldos(){
+  const m=new Map(),g=n=>{const k=norm(n);if(!m.has(k))m.set(k,{nome:String(n).trim(),ent:0,aj:0,sai:0});return m.get(k)};
+  ent.forEach(e=>{const o=g(e.espeto),q=+e.qtd||0;if(e.origem==='Ajuste')o.aj=r2(o.aj+q);else o.ent=r2(o.ent+q)});
+  lanc.forEach(l=>{if(l.entregue){const o=g(l.espeto);o.sai=r2(o.sai+(+l.qtd||0))}});
+  m.forEach(o=>o.saldo=r2(o.ent+o.aj-o.sai));
+  return m;
+}
+function estDraw(){
+  $('eAviso').hidden=estOk;
+  const s=[...saldos().values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  $('eTb').innerHTML=s.length?s.map(o=>`<tr><td>${esc(o.nome)}</td><td class="n">${fmtQ(o.ent)}</td><td class="n">${fmtQ(o.sai)}</td><td class="n">${o.aj?fmtQ(o.aj):''}</td><td class="n ${o.saldo<0?'neg':''}"><b>${fmtQ(o.saldo)}</b></td></tr>`).join('')
+    +`<tr class="dia"><td><b>Total</b></td><td class="n">${fmtQ(s.reduce((t,o)=>t+o.ent,0))}</td><td class="n">${fmtQ(s.reduce((t,o)=>t+o.sai,0))}</td><td class="n">${fmtQ(s.reduce((t,o)=>t+o.aj,0))}</td><td class="n"><b>${fmtQ(s.reduce((t,o)=>t+o.saldo,0))}</b></td></tr>`
+    :'<tr><td colspan="5" class="empty" style="padding:10px">Nada no estoque ainda. Lance a primeira entrada abaixo ou use Recebido no Pedido para a fábrica.</td></tr>';
+  const mv=[...ent].sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id)).slice(0,40);
+  $('eMov').innerHTML=mv.length?mv.map(e=>`<tr><td>${fmtD(e.data)}</td><td>${esc(e.espeto)}</td><td class="n">${fmtQ(e.qtd)}</td><td>${esc(e.origem)}</td><td><button type="button" class="ico" data-edel="${esc(e.id)}" title="Excluir">🗑️</button></td></tr>`).join('')
+    :'<tr><td colspan="5" class="empty" style="padding:10px">Nenhuma entrada lançada.</td></tr>';
+}
+function addEntradas(lista){
+  const t0=Date.now();
+  lista.forEach((x,i)=>{const it={id:'E'+(t0+i),data:x.data||today(),espeto:x.espeto,qtd:x.qtd,origem:x.origem};ent.push(it);queue.push({op:'esave',item:it})});
+  lset('esp_fila',queue);lset('esp_ent',ent);render();sync();
+}
+function toggleEnt(ids,val){
+  if(!estOk){toast('Atualize o script da planilha para usar o estoque (versão 2).');return}
+  const afet=new Set();
+  ids.forEach(id=>{
+    const l=lanc.find(x=>x.id===id);if(!l||l.entregue===val)return;
+    l.entregue=val;afet.add(norm(l.espeto));queue.push({op:'save',item:JSON.parse(JSON.stringify(l))});
+  });
+  lset('esp_fila',queue);lset('esp_cache',lanc);render();sync();
+  if(val){const s=saldos(),neg=[...afet].map(k=>s.get(k)).filter(o=>o&&o.saldo<0);
+    if(neg.length)toast('Estoque negativo: '+neg.map(o=>o.nome+' ('+fmtQ(o.saldo)+')').join(', ')+'. Lance a entrada que falta.')}
+}
+$('abrirEst').onclick=()=>{$('eData').value=today();$('mEst').hidden=false;estDraw()};
+$('eFechar').onclick=()=>{$('mEst').hidden=true};
+$('ef').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(!estOk){toast('Atualize o script da planilha para usar o estoque (versão 2).');return}
+  const q=+$('eQtd').value,t=$('eTipo').value;if(!(q>0))return;
+  addEntradas([{data:$('eData').value,espeto:canon('espeto',$('eEsp').value),qtd:t==='aj-'?-q:q,origem:t==='ent'?'Manual':'Ajuste'}]);
+  $('eEsp').value='';$('eQtd').value='';
+});
+$('eMov').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!b.dataset.edel)return;
+  pedirSenha('Excluir esta movimentação do estoque?',()=>{ent=ent.filter(x=>x.id!==b.dataset.edel);lset('esp_ent',ent);render();queue.push({op:'edel',id:b.dataset.edel});lset('esp_fila',queue);sync()});
+});
+
 /* ---------- pedido para a fábrica ---------- */
 const fmtQ=n=>String(r2(n)).replace('.',',');
-let fabP={},fabN=1,fabCur=1,fabData=[],fabQtd=0,fabStart=Math.max(1,parseInt(ls('esp_pedn',1))||1);
+let fabPed=[],fabP={},fabN=1,fabCur=1,fabData=[],fabQtd=0,fabStart=Math.max(1,parseInt(ls('esp_pedn',1))||1);
 const fabNum=n=>fabStart+n-1;   // fabP: id do lançamento -> nº do pedido
 const entKey=l=>l.data+'|'+norm(l.cliente)+'|'+norm(l.est);
 const fabSel=n=>lanc.filter(l=>fabP[l.id]===n);
@@ -552,13 +639,15 @@ const fabLinhas=(esp,total)=>[...esp.map(e=>'▫️ '+fmtQ(e.q)+'x '+e.nome),'',
 function fabResumo(){
   const nums=Object.values(fabP).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b).filter(n=>fabSel(n).length);
   const ps=nums.map(n=>fabAgg(fabSel(n)));
-  let html='',txt=[];fabData=[];fabQtd=ps.length;
+  let html='',txt=[];fabData=[];fabQtd=ps.length;fabPed=[];
   ps.forEach((p,i)=>{
     const por=[...p.cli.values()].sort((a,b)=>a.l.data.localeCompare(b.l.data)||norm(a.l.cliente).localeCompare(norm(b.l.cliente))).map(c=>{
       const its=Object.values(c.it).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')),n=r2(its.reduce((s,e)=>s+e.q,0));
       return `<tr><td>${esc(c.l.cliente)}<small>${fmtD(c.l.data)}${c.l.est?' · '+esc(c.l.est):''}</small></td><td>${its.map(e=>fmtQ(e.q)+' '+esc(e.nome)).join(' · ')}</td><td class="n">${fmtQ(n)}</td></tr>`;
     }).join('');
-    html+=`<h3 style="${i?'margin-top:18px':''}">Pedido ${fabNum(i+1)}</h3>${fabTab(p.esp,p.total)}<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">Ver por cliente</summary><table><thead><tr><th>Cliente</th><th>Espetos</th><th class="n">Total</th></tr></thead><tbody>${por}</tbody></table></details>`;
+    fabPed.push({num:fabNum(i+1),esp:p.esp});
+    const jaRec=ent.some(e=>e.origem==='Pedido '+fabNum(i+1));
+    html+=`<h3 style="${i?'margin-top:18px':''}">Pedido ${fabNum(i+1)}</h3>${fabTab(p.esp,p.total)}<div class="row" style="margin:8px 0 0"><button type="button" class="${jaRec?'tag en':'ghost'}" data-rec="${i}">${jaRec?'Entrada no estoque feita ✓':'Recebido: dar entrada no estoque'}</button></div><details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">Ver por cliente</summary><table><thead><tr><th>Cliente</th><th>Espetos</th><th class="n">Total</th></tr></thead><tbody>${por}</tbody></table></details>`;
     txt.push('*PEDIDO '+fabNum(i+1)+'*','',...fabLinhas(p.esp,p.total),'');
     fabData.push({t:'Pedido '+fabNum(i+1),esp:p.esp,total:p.total});
   });
@@ -593,6 +682,14 @@ $('fLista').addEventListener('change',e=>{
 $('fTodos').onclick=()=>{fabGrupos().forEach(g=>g.forEach(l=>{fabP[l.id]=fabCur}));fabDraw()};
 $('fNenhum').onclick=()=>{lanc.forEach(l=>{if(fabP[l.id]===fabCur)delete fabP[l.id]});fabDraw()};
 $('fGerar').onclick=()=>{if(!lanc.some(l=>fabP[l.id]))return;fabResumo();$('fV1').hidden=true;$('fV2').hidden=false};
+$('fRes').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-rec]');if(!b)return;
+  const p=fabPed[+b.dataset.rec];if(!p)return;
+  if(!estOk){toast('Atualize o script da planilha para usar o estoque (versão 2).');return}
+  if(ent.some(x=>x.origem==='Pedido '+p.num)){toast('O Pedido '+p.num+' já deu entrada. Para repetir, apague as entradas dele em Estoque.');return}
+  addEntradas(p.esp.map(x=>({data:today(),espeto:x.nome,qtd:x.q,origem:'Pedido '+p.num})));
+  b.className='tag en';b.textContent='Entrada no estoque feita ✓';toast('Pedido '+p.num+': '+p.esp.length+' espetos lançados no estoque.');
+});
 $('fNum').onchange=()=>{fabStart=Math.max(1,parseInt($('fNum').value)||1);lset('esp_pedn',fabStart);fabDraw()};
 $('fNovo').onclick=()=>{
   fabStart+=Math.max(1,fabQtd);lset('esp_pedn',fabStart);
