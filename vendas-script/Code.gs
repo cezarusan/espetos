@@ -5,7 +5,7 @@ const CHAVE = 'TROQUE_ESTA_CHAVE';
 const ABA = 'Lancamentos';
 const COLUNAS = ['id', 'data', 'cliente', 'estabelecimento', 'cidade', 'espeto', 'qtd', 'valor_unit', 'pago', 'registrado_em', 'pagamentos', 'entregue'];
 const ABA_EST = 'Estoque';
-const COL_EST = ['id', 'data', 'espeto', 'qtd', 'origem', 'registrado_em'];
+const COL_EST = ['id', 'data', 'espeto', 'qtd', 'origem', 'registrado_em', 'motivo'];
 
 function aba_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -31,6 +31,10 @@ function abaEst_() {
     sh.getRange('A:B').setNumberFormat('@');
     sh.getRange(1, 1, 1, COL_EST.length).setValues([COL_EST]).setFontWeight('bold');
     sh.setFrozenRows(1);
+  }
+  const h = sh.getRange(1, 1, 1, COL_EST.length).getValues()[0];
+  for (let i = 0; i < COL_EST.length; i++) {
+    if (String(h[i]) !== COL_EST[i]) sh.getRange(1, i + 1).setValue(COL_EST[i]).setFontWeight('bold');
   }
   return sh;
 }
@@ -62,7 +66,7 @@ function listarEst_() {
   const v = abaEst_().getDataRange().getValues();
   v.shift();
   return v.filter(r => r[0] !== '').map(r => ({
-    id: String(r[0]), data: texto_(r[1]), espeto: String(r[2]), qtd: Number(r[3]), origem: String(r[4])
+    id: String(r[0]), data: texto_(r[1]), espeto: String(r[2]), qtd: Number(r[3]), origem: String(r[4]), motivo: String(r[6] || '')
   }));
 }
 
@@ -91,7 +95,7 @@ function excluir_(id) {
 
 function salvarEst_(it) {
   const sh = abaEst_();
-  const vals = [String(it.id), String(it.data), String(it.espeto).slice(0, 120), Number(it.qtd), String(it.origem || '').slice(0, 60), new Date()];
+  const vals = [String(it.id), String(it.data), String(it.espeto).slice(0, 120), Number(it.qtd), String(it.origem || '').slice(0, 60), new Date(), String(it.motivo || '').slice(0, 300)];
   const linha = linhaDoId_(sh, it.id) || sh.getLastRow() + 1;
   sh.getRange(linha, 1, 1, vals.length).setValues([vals]);
 }

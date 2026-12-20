@@ -187,18 +187,30 @@
   <table class="hist"><thead><tr><th>Espeto</th><th class="n">Entrou</th><th class="n">Vendido</th><th class="n">Ajuste</th><th class="n">Saldo</th></tr></thead><tbody id="eTb"></tbody></table>
   <small style="color:var(--mut);display:block;margin-top:6px">Vendido = entregas marcadas como Entregue. Saldo = Entrou + Ajuste − Vendido.</small>
   <form id="ef" style="margin-top:14px">
-    <h3>Lançar entrada ou ajuste</h3>
+    <h3>Lançar entrada</h3>
     <div class="grid">
       <div class="c2"><label for="eData">Data</label><input type="date" id="eData" required></div>
       <div class="c2"><label for="eEsp">Espeto</label><input id="eEsp" list="dlEspetos" placeholder="Espeto" required></div>
       <div><label for="eQtd">Quantidade</label><input type="number" id="eQtd" min="0.01" step="any" inputmode="decimal" required></div>
-      <div class="c3"><label for="eTipo">Tipo</label><select id="eTipo"><option value="ent">Entrada (chegou da fábrica)</option><option value="aj+">Ajuste: sobrou a mais (soma)</option><option value="aj-">Ajuste: perda ou falta (tira)</option></select></div>
     </div>
-    <div class="row" style="justify-content:flex-end"><button class="primary">Lançar no estoque</button></div>
+    <div class="row" style="justify-content:flex-end"><button class="primary">Lançar entrada</button></div>
   </form>
   <h3 style="margin-top:16px">Movimentos</h3>
   <table class="hist"><thead><tr><th>Data</th><th>Espeto</th><th class="n">Qtd</th><th>Origem</th><th></th></tr></thead><tbody id="eMov"></tbody></table>
-  <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="eFechar">Fechar</button></div>
+  <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="eAjBtn">Ajustar estoque</button><button type="button" class="ghost" id="eFechar">Fechar</button></div>
+</div></div>
+<div class="modal" id="mAj" hidden><div class="in">
+  <form id="af" autocomplete="off">
+    <h3>Ajustar estoque</h3>
+    <p style="margin:0 0 10px;color:var(--mut);font-size:13px">Informe a quantidade real contada. O sistema calcula a diferença e registra com a justificativa.</p>
+    <label for="aEsp">Espeto</label><select id="aEsp" style="margin-bottom:10px"></select>
+    <div class="kv"><span>Saldo no sistema<b id="aSaldo">0</b></span><span>Diferença<b id="aDif">0</b></span></div>
+    <label for="aReal">Quantidade real contada</label><input type="number" id="aReal" min="0" step="any" inputmode="decimal" required style="margin-bottom:10px">
+    <label for="aMot">Justificativa (obrigatória)</label><textarea id="aMot" rows="3" placeholder="Ex.: contagem física, perda por queda de energia, caixa danificada..." style="margin-bottom:10px"></textarea>
+    <label for="aPw">Senha</label><input type="password" id="aPw" autocomplete="off" placeholder="Senha de acesso">
+    <p id="aErr" style="color:#b91c1c;font-size:13px;margin:6px 0 0" hidden></p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="aNo">Cancelar</button><button class="primary">Confirmar ajuste</button></div>
+  </form>
 </div></div>
 <div id="toast" hidden></div>
 <div class="modal" id="mKey" hidden><div class="in">
@@ -563,12 +575,12 @@ function estDraw(){
     +`<tr class="dia"><td><b>Total</b></td><td class="n">${fmtQ(s.reduce((t,o)=>t+o.ent,0))}</td><td class="n">${fmtQ(s.reduce((t,o)=>t+o.sai,0))}</td><td class="n">${fmtQ(s.reduce((t,o)=>t+o.aj,0))}</td><td class="n"><b>${fmtQ(s.reduce((t,o)=>t+o.saldo,0))}</b></td></tr>`
     :'<tr><td colspan="5" class="empty" style="padding:10px">Nada no estoque ainda. Lance a primeira entrada abaixo ou use Recebido no Pedido para a fábrica.</td></tr>';
   const mv=[...ent].sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id)).slice(0,40);
-  $('eMov').innerHTML=mv.length?mv.map(e=>`<tr><td>${fmtD(e.data)}</td><td>${esc(e.espeto)}</td><td class="n">${fmtQ(e.qtd)}</td><td>${esc(e.origem)}</td><td><button type="button" class="ico" data-edel="${esc(e.id)}" title="Excluir">🗑️</button></td></tr>`).join('')
+  $('eMov').innerHTML=mv.length?mv.map(e=>`<tr><td>${fmtD(e.data)}</td><td>${esc(e.espeto)}</td><td class="n">${fmtQ(e.qtd)}</td><td>${esc(e.origem)}${e.motivo?'<small>'+esc(e.motivo)+'</small>':''}</td><td><button type="button" class="ico" data-edel="${esc(e.id)}" title="Excluir">🗑️</button></td></tr>`).join('')
     :'<tr><td colspan="5" class="empty" style="padding:10px">Nenhuma entrada lançada.</td></tr>';
 }
 function addEntradas(lista){
   const t0=Date.now();
-  lista.forEach((x,i)=>{const it={id:'E'+(t0+i),data:x.data||today(),espeto:x.espeto,qtd:x.qtd,origem:x.origem};ent.push(it);queue.push({op:'esave',item:it})});
+  lista.forEach((x,i)=>{const it={id:'E'+(t0+i),data:x.data||today(),espeto:x.espeto,qtd:x.qtd,origem:x.origem,motivo:x.motivo||''};ent.push(it);queue.push({op:'esave',item:it})});
   lset('esp_fila',queue);lset('esp_ent',ent);render();sync();
 }
 function toggleEnt(ids,val){
@@ -584,11 +596,39 @@ function toggleEnt(ids,val){
 }
 $('abrirEst').onclick=()=>{$('eData').value=today();$('mEst').hidden=false;estDraw()};
 $('eFechar').onclick=()=>{$('mEst').hidden=true};
+function ajCalc(){
+  const o=saldos().get(norm($('aEsp').value)),sd=o?o.saldo:0,real=$('aReal').value===''?null:+$('aReal').value;
+  $('aSaldo').textContent=fmtQ(sd);
+  const d=real===null?0:r2(real-sd);$('aDif').textContent=(d>0?'+':'')+fmtQ(d);$('aDif').className=d<0?'neg':'';
+  return {o,sd,real,d};
+}
+$('eAjBtn').onclick=()=>{
+  if(!estOk){toast('Atualize o script da planilha para usar o estoque (versão 2).');return}
+  const s=[...saldos().values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  if(!s.length){toast('Ainda não há espetos no estoque. Lance uma entrada primeiro.');return}
+  $('aEsp').innerHTML=s.map(o=>`<option>${esc(o.nome)}</option>`).join('');
+  $('aReal').value='';$('aMot').value='';$('aPw').value='';$('aErr').hidden=true;
+  $('mAj').hidden=false;ajCalc();$('aReal').focus();
+};
+$('aEsp').onchange=ajCalc;$('aReal').oninput=ajCalc;
+$('aNo').onclick=()=>{$('mAj').hidden=true;$('aPw').value=''};
+$('af').addEventListener('submit',e=>{
+  e.preventDefault();
+  const err=m=>{$('aErr').textContent=m;$('aErr').hidden=false};
+  const {o,real,d}=ajCalc(),mot=$('aMot').value.trim();
+  if(!o||real===null||!(real>=0))return err('Informe a quantidade real contada.');
+  if(d===0)return err('A contagem é igual ao saldo. Não há o que ajustar.');
+  if(mot.length<5)return err('Escreva a justificativa do ajuste (mínimo 5 letras).');
+  if($('aPw').value!==ls('esp_chave','')){$('aPw').select();return err('Senha incorreta.')}
+  addEntradas([{data:today(),espeto:o.nome,qtd:d,origem:'Ajuste',motivo:mot}]);
+  $('mAj').hidden=true;$('aPw').value='';
+  toast('Ajuste registrado: '+o.nome+' '+(d>0?'+':'')+fmtQ(d)+'.');
+});
 $('ef').addEventListener('submit',e=>{
   e.preventDefault();
   if(!estOk){toast('Atualize o script da planilha para usar o estoque (versão 2).');return}
-  const q=+$('eQtd').value,t=$('eTipo').value;if(!(q>0))return;
-  addEntradas([{data:$('eData').value,espeto:canon('espeto',$('eEsp').value),qtd:t==='aj-'?-q:q,origem:t==='ent'?'Manual':'Ajuste'}]);
+  const q=+$('eQtd').value;if(!(q>0))return;
+  addEntradas([{data:$('eData').value,espeto:canon('espeto',$('eEsp').value),qtd:q,origem:'Manual'}]);
   $('eEsp').value='';$('eQtd').value='';
 });
 $('eMov').addEventListener('click',e=>{
