@@ -604,9 +604,10 @@ function ajCalc(){
 }
 $('eAjBtn').onclick=()=>{
   if(!estOk){toast('Atualize o script da planilha para usar o estoque (versão 2).');return}
-  const s=[...saldos().values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
-  if(!s.length){toast('Ainda não há espetos no estoque. Lance uma entrada primeiro.');return}
-  $('aEsp').innerHTML=s.map(o=>`<option>${esc(o.nome)}</option>`).join('');
+  const nm=new Map();[...lanc.map(l=>l.espeto),...ent.map(e=>e.espeto)].forEach(n=>{const k=norm(n);if(k&&!nm.has(k))nm.set(k,String(n).trim())});
+  const s=[...nm.values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  if(!s.length){toast('Ainda não há espetos nos pedidos. Lance uma venda ou uma entrada primeiro.');return}
+  $('aEsp').innerHTML=s.map(n=>`<option>${esc(n)}</option>`).join('');
   $('aReal').value='';$('aMot').value='';$('aPw').value='';$('aErr').hidden=true;
   $('mAj').hidden=false;ajCalc();$('aReal').focus();
 };
@@ -615,14 +616,14 @@ $('aNo').onclick=()=>{$('mAj').hidden=true;$('aPw').value=''};
 $('af').addEventListener('submit',e=>{
   e.preventDefault();
   const err=m=>{$('aErr').textContent=m;$('aErr').hidden=false};
-  const {o,real,d}=ajCalc(),mot=$('aMot').value.trim();
-  if(!o||real===null||!(real>=0))return err('Informe a quantidade real contada.');
+  const {real,d}=ajCalc(),mot=$('aMot').value.trim(),nome=$('aEsp').value;
+  if(!nome||real===null||!(real>=0))return err('Informe a quantidade real contada.');
   if(d===0)return err('A contagem é igual ao saldo. Não há o que ajustar.');
   if(mot.length<5)return err('Escreva a justificativa do ajuste (mínimo 5 letras).');
   if($('aPw').value!==ls('esp_chave','')){$('aPw').select();return err('Senha incorreta.')}
-  addEntradas([{data:today(),espeto:o.nome,qtd:d,origem:'Ajuste',motivo:mot}]);
+  addEntradas([{data:today(),espeto:nome,qtd:d,origem:'Ajuste',motivo:mot}]);
   $('mAj').hidden=true;$('aPw').value='';
-  toast('Ajuste registrado: '+o.nome+' '+(d>0?'+':'')+fmtQ(d)+'.');
+  toast('Ajuste registrado: '+nome+' '+(d>0?'+':'')+fmtQ(d)+'.');
 });
 $('ef').addEventListener('submit',e=>{
   e.preventDefault();
