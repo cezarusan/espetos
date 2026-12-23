@@ -89,6 +89,7 @@
   <div class="box" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
     <button type="button" class="primary" id="abrirFab">Pedido para a fábrica</button>
     <button type="button" class="ghost" id="abrirEst">Estoque</button>
+    <button type="button" class="ghost" id="abrirLuc">Lucro 🔒</button>
     <small style="color:var(--mut)">Escolha as entregas dos clientes e gere o resumo do que pedir.</small>
   </div>
 
@@ -211,6 +212,26 @@
     <p id="aErr" style="color:#b91c1c;font-size:13px;margin:6px 0 0" hidden></p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="aNo">Cancelar</button><button class="primary">Confirmar ajuste</button></div>
   </form>
+</div></div>
+<div class="modal" id="mLuc" hidden><div class="in wide" style="max-width:760px">
+  <h3>Lucro <small style="color:var(--mut);font-weight:400">(só você vê)</small></h3>
+  <p id="lCar" style="color:var(--mut)">Carregando custos…</p>
+  <p id="lAv" style="background:#fef3c7;color:#92400e;border-radius:8px;padding:10px;font-size:13px;margin:0 0 10px" hidden>O script da planilha ainda não tem os custos (versão 3). Atualize o script e implante a nova versão para usar o Lucro.</p>
+  <div id="lBody" hidden>
+    <div class="grid">
+      <div class="c2"><label for="lDe">De</label><input type="date" id="lDe"></div>
+      <div class="c2"><label for="lAte">Até</label><input type="date" id="lAte"></div>
+    </div>
+    <div class="row" style="justify-content:flex-start;margin:6px 0"><button type="button" class="ghost" data-lp="hoje">Hoje</button><button type="button" class="ghost" data-lp="mes">Este mês</button><button type="button" class="ghost" data-lp="tudo">Tudo</button></div>
+    <div class="kv" id="lKv"></div>
+    <p id="lSem" style="background:#fef3c7;color:#92400e;border-radius:8px;padding:8px;font-size:13px;margin:6px 0" hidden></p>
+    <h3 style="margin-top:12px">Por espeto <small style="color:var(--mut);font-weight:400">(digite o custo de compra de cada um)</small></h3>
+    <div style="overflow-x:auto"><table class="hist"><thead><tr><th>Espeto</th><th class="n">Qtd</th><th class="n">Venda</th><th class="n">Custo unit.</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead><tbody id="lEsp"></tbody></table></div>
+    <h3 style="margin-top:14px">Por cliente</h3>
+    <div style="overflow-x:auto"><table class="hist"><thead><tr><th>Cliente</th><th class="n">Venda</th><th class="n">Custo</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead><tbody id="lCli"></tbody></table></div>
+    <small style="color:var(--mut);display:block;margin-top:6px">Lucro = venda − custo de compra, sobre tudo que foi vendido no período (pago ou não). O custo de cada espeto vale para todas as vendas, com o valor atual.</small>
+  </div>
+  <div class="row" style="justify-content:flex-end"><button type="button" class="ghost" id="lFechar">Fechar</button></div>
 </div></div>
 <div id="toast" hidden></div>
 <div class="modal" id="mKey" hidden><div class="in">
@@ -594,6 +615,75 @@ function toggleEnt(ids,val){
   if(val){const s=saldos(),neg=[...afet].map(k=>s.get(k)).filter(o=>o&&o.saldo<0);
     if(neg.length)toast('Estoque negativo: '+neg.map(o=>o.nome+' ('+fmtQ(o.saldo)+')').join(', ')+'. Lance a entrada que falta.')}
 }
+/* ---------- lucro (custo de compra: só com senha, só na memória) ---------- */
+let lucC=null;
+const pct=x=>(x*100).toFixed(1).replace('.',',')+'%';
+const numBR=t=>{t=String(t).trim();if(!t)return NaN;return t.includes(',')?+t.replace(/\./g,'').replace(',','.'):+t};
+function lucDraw(){
+  if(!lucC)return;
+  const de=$('lDe').value,ate=$('lAte').value;
+  const L=lanc.filter(l=>(!de||l.data>=de)&&(!ate||l.data<=ate));
+  const esp=new Map(),cli=new Map();
+  const ge=n=>{const k=norm(n);if(!esp.has(k))esp.set(k,{nome:n,qtd:0,venda:0});return esp.get(k)};
+  lanc.forEach(l=>ge(l.espeto));ent.forEach(e=>ge(e.espeto));
+  let venda=0,vCom=0,custo=0,vSem=0;
+  L.forEach(l=>{
+    const v=tot(l),o=ge(l.espeto),c=lucC.get(norm(l.espeto));
+    o.qtd+=l.qtd;o.venda+=v;venda+=v;
+    const k=norm(l.cliente);if(!cli.has(k))cli.set(k,{nome:l.cliente,venda:0,vCom:0,custo:0,sem:0});
+    const q=cli.get(k);q.venda+=v;
+    if(c==null){vSem+=v;q.sem+=v}else{const cc=c*l.qtd;vCom+=v;custo+=cc;q.vCom+=v;q.custo+=cc}
+  });
+  const luc=vCom-custo;
+  $('lKv').innerHTML=`<span>Vendido<b>${brl(r2(venda))}</b></span><span>Custo<b>${brl(r2(custo))}</b></span><span>Lucro<b class="${luc<0?'neg':''}">${brl(r2(luc))}</b></span><span>Margem<b>${vCom>0?pct(luc/vCom):'—'}</b></span>`;
+  $('lSem').hidden=vSem<0.005;
+  if(vSem>=0.005)$('lSem').textContent='Faltam custos de alguns espetos: '+brl(r2(vSem))+' em vendas ficaram fora do cálculo do lucro e da margem.';
+  const E=[...esp.values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  $('lEsp').innerHTML=E.length?E.map(o=>{
+    const k=norm(o.nome),c=lucC.get(k),has=c!=null;
+    const ct=has?c*o.qtd:0,lu=o.venda-ct;
+    return `<tr><td>${esc(o.nome)}</td><td class="n">${o.qtd?fmtQ(o.qtd):''}</td><td class="n">${o.venda?brl(r2(o.venda)):''}</td>
+      <td class="n"><input class="lcu" data-k="${esc(k)}" data-n="${esc(o.nome)}" inputmode="decimal" placeholder="R$" value="${has?String(c).replace('.',','):''}" style="width:74px;text-align:right"></td>
+      <td class="n ${has&&o.qtd&&lu<0?'neg':''}">${has&&o.qtd?brl(r2(lu)):''}</td><td class="n">${has&&o.venda>0?pct(lu/o.venda):''}</td></tr>`}).join('')
+    :'<tr><td colspan="6" class="empty" style="padding:10px">Nenhum espeto ainda.</td></tr>';
+  const C=[...cli.values()].sort((a,b)=>b.venda-a.venda);
+  $('lCli').innerHTML=C.length?C.map(q=>{const lu=q.vCom-q.custo;
+    return `<tr><td>${esc(q.nome)}${q.sem>0.005?' <small title="Há espetos sem custo cadastrado">⚠</small>':''}</td><td class="n">${brl(r2(q.venda))}</td><td class="n">${q.vCom?brl(r2(q.custo)):''}</td><td class="n ${lu<0?'neg':''}">${q.vCom?brl(r2(lu)):''}</td><td class="n">${q.vCom>0?pct(lu/q.vCom):''}</td></tr>`}).join('')
+    :'<tr><td colspan="5" class="empty" style="padding:10px">Nenhuma venda no período.</td></tr>';
+}
+$('abrirLuc').onclick=()=>pedirSenha('Ver lucro: digite a senha',async()=>{
+  $('lDe').value=today().slice(0,8)+'01';$('lAte').value=today();
+  $('lAv').hidden=true;$('lBody').hidden=true;$('lCar').textContent='Carregando custos…';$('lCar').hidden=false;$('mLuc').hidden=false;
+  try{
+    const j=await api({action:'listCusto'});
+    if(!Array.isArray(j.custos)){$('lCar').hidden=true;$('lAv').hidden=false;return}
+    lucC=new Map(j.custos.map(c=>[norm(c.espeto),+c.custo]));
+    $('lCar').hidden=true;$('lBody').hidden=false;lucDraw();
+  }catch(e){$('lCar').textContent='Sem conexão com a planilha. Feche e tente de novo.'}
+});
+$('lFechar').onclick=()=>{$('mLuc').hidden=true;lucC=null;$('lEsp').innerHTML='';$('lCli').innerHTML='';$('lKv').innerHTML=''};
+$('lDe').onchange=$('lAte').onchange=lucDraw;
+$('mLuc').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-lp]');if(!b)return;
+  const t=today();
+  if(b.dataset.lp==='hoje'){$('lDe').value=t;$('lAte').value=t}
+  else if(b.dataset.lp==='mes'){$('lDe').value=t.slice(0,8)+'01';$('lAte').value=t}
+  else{$('lDe').value='';$('lAte').value=''}
+  lucDraw();
+});
+$('lEsp').addEventListener('change',async e=>{
+  const i=e.target.closest('.lcu');if(!i||!lucC)return;
+  const k=i.dataset.k,nome=i.dataset.n,txt=i.value.trim();
+  try{
+    if(!txt){await api({action:'deleteCusto',espeto:nome});lucC.delete(k)}
+    else{
+      const v=numBR(txt);
+      if(!(v>=0)){toast('Custo inválido. Use um número, ex.: 3,50');lucDraw();return}
+      await api({action:'saveCusto',espeto:nome,custo:r2(v)});lucC.set(k,r2(v));
+    }
+    lucDraw();
+  }catch(err){toast('Não consegui salvar o custo. Verifique a conexão e tente de novo.');lucDraw()}
+});
 $('abrirEst').onclick=()=>{$('eData').value=today();$('mEst').hidden=false;estDraw()};
 $('eFechar').onclick=()=>{$('mEst').hidden=true};
 function ajCalc(){
