@@ -225,6 +225,12 @@
     <div class="row" style="justify-content:flex-start;margin:6px 0"><button type="button" class="ghost" data-lp="hoje">Hoje</button><button type="button" class="ghost" data-lp="mes">Este mês</button><button type="button" class="ghost" data-lp="tudo">Tudo</button></div>
     <div class="kv" id="lKv"></div>
     <p id="lSem" style="background:#fef3c7;color:#92400e;border-radius:8px;padding:8px;font-size:13px;margin:6px 0" hidden></p>
+    <h3 style="margin-top:12px">Custo por grupo <small style="color:var(--mut);font-weight:400">(mesmo custo para vários espetos de uma vez)</small></h3>
+    <div class="grid">
+      <div class="c2"><label for="lGt">Nome contém</label><input id="lGt" placeholder="Ex.: kafta" autocomplete="off"></div>
+      <div class="c2"><label for="lGc">Custo de cada (R$)</label><input id="lGc" inputmode="decimal" placeholder="Ex.: 6,50" autocomplete="off"></div>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin:6px 0"><button type="button" class="ghost" id="lGb">Aplicar aos espetos desse grupo</button></div>
     <h3 style="margin-top:12px">Por espeto <small style="color:var(--mut);font-weight:400">(digite o custo de compra de cada um)</small></h3>
     <div style="overflow-x:auto"><table class="hist"><thead><tr><th>Espeto</th><th class="n">Qtd</th><th class="n">Venda</th><th class="n">Custo unit.</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead><tbody id="lEsp"></tbody></table></div>
     <h3 style="margin-top:14px">Por cliente</h3>
@@ -671,6 +677,19 @@ $('mLuc').addEventListener('click',e=>{
   else{$('lDe').value='';$('lAte').value=''}
   lucDraw();
 });
+$('lGb').onclick=async()=>{
+  if(!lucC)return;
+  const t=norm($('lGt').value),v=numBR($('lGc').value);
+  if(!t){toast('Digite parte do nome do espeto, ex.: kafta');return}
+  if(!(v>=0)){toast('Custo inválido. Use um número, ex.: 6,50');return}
+  const nomes=new Map();[...lanc.map(l=>l.espeto),...ent.map(e=>e.espeto)].forEach(n=>{const k=norm(n);if(k&&k.includes(t)&&!nomes.has(k))nomes.set(k,n)});
+  if(!nomes.size){toast('Nenhum espeto com "'+$('lGt').value.trim()+'" no nome.');return}
+  $('lGb').disabled=true;let n=0;
+  try{for(const [k,nome] of nomes){await api({action:'saveCusto',espeto:nome,custo:r2(v)});lucC.set(k,r2(v));n++}
+    toast('Custo de '+brl(r2(v))+' aplicado a '+n+' espeto(s): '+[...nomes.values()].slice(0,4).join(', ')+(n>4?'…':''));$('lGt').value='';$('lGc').value=''}
+  catch(err){toast('Salvei '+n+' de '+nomes.size+'. Verifique a conexão e repita.')}
+  $('lGb').disabled=false;lucDraw();
+};
 $('lEsp').addEventListener('change',async e=>{
   const i=e.target.closest('.lcu');if(!i||!lucC)return;
   const k=i.dataset.k,nome=i.dataset.n,txt=i.value.trim();
