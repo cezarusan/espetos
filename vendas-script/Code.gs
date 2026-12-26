@@ -1,9 +1,9 @@
-// Controle de Espetos - script da planilha (Google Apps Script) - versao 3 (estoque + custos)
+// Controle de Espetos - script da planilha (Google Apps Script) - versao 4 (estoque + custos + custo por lancamento)
 // 1) TROQUE a senha abaixo por uma sua (a mesma senha sera pedida uma vez em cada aparelho).
 const CHAVE = 'TROQUE_ESTA_CHAVE';
 
 const ABA = 'Lancamentos';
-const COLUNAS = ['id', 'data', 'cliente', 'estabelecimento', 'cidade', 'espeto', 'qtd', 'valor_unit', 'pago', 'registrado_em', 'pagamentos', 'entregue'];
+const COLUNAS = ['id', 'data', 'cliente', 'estabelecimento', 'cidade', 'espeto', 'qtd', 'valor_unit', 'pago', 'registrado_em', 'pagamentos', 'entregue', 'custo_unit'];
 const ABA_EST = 'Estoque';
 const COL_EST = ['id', 'data', 'espeto', 'qtd', 'origem', 'registrado_em', 'motivo'];
 const ABA_CUSTO = 'Custos';
@@ -100,7 +100,8 @@ function listar_() {
   return v.filter(r => r[0] !== '').map(r => ({
     id: String(r[0]), data: texto_(r[1]), cliente: String(r[2]), est: String(r[3]), cidade: String(r[4]),
     espeto: String(r[5]), qtd: Number(r[6]), vu: Number(r[7]), pago: String(r[8]).toUpperCase() === 'SIM', pagamentos: pg_(r[10]),
-    entregue: String(r[11] || '').toUpperCase() === 'SIM'
+    entregue: String(r[11] || '').toUpperCase() === 'SIM',
+    custo_unit: (r[12] === '' || r[12] === null) ? null : Number(r[12])
   }));
 }
 
@@ -124,7 +125,8 @@ function salvar_(it) {
   const sh = aba_();
   const vals = [String(it.id), String(it.data), it.cliente, it.est, it.cidade, it.espeto,
                 Number(it.qtd), Number(it.vu), it.pago ? 'SIM' : 'NÃO', new Date(), JSON.stringify(it.pagamentos || []),
-                it.entregue ? 'SIM' : 'NÃO'];
+                it.entregue ? 'SIM' : 'NÃO',
+                (it.custo_unit === null || it.custo_unit === undefined || it.custo_unit === '') ? '' : Number(it.custo_unit)];
   const linha = linhaDoId_(sh, it.id) || sh.getLastRow() + 1;
   sh.getRange(linha, 1, 1, vals.length).setValues([vals]);
 }
@@ -163,7 +165,7 @@ function doPost(e) {
       else if (b.action === 'saveCusto') { if (!(Number(b.custo) >= 0)) throw new Error('custo invalido'); salvarCusto_(b.espeto, b.custo); }
       else if (b.action === 'deleteCusto') excluirCusto_(b.espeto);
       else if (b.action === 'listCusto') r.custos = listarCusto_();
-      else if (b.action === 'list') { r.items = listar_(); r.entradas = listarEst_(); r.v = 3; }
+      else if (b.action === 'list') { r.items = listar_(); r.entradas = listarEst_(); r.v = 4; }
       return resposta_(r);
     } finally {
       lock.releaseLock();
