@@ -82,6 +82,6 @@ function ativarAviso() {
 
 // Rode para conferir se o WhatsApp esta configurado (veja o resultado em Registro de execucao).
 function testarAviso() {
-  const ok = enviarWhats_('✅ Teste do aviso de cobrança do Controle de Espetos.');
-  Logger.log(ok ? 'WhatsApp enviado.' : 'Nao enviou. Confira WHATS_FONE e WHATS_APIKEY nas propriedades do script e se o CallMeBot foi ativado.');
+  const ok = enviarAviso_('✅ Teste do aviso de cobrança do Controle de Espetos.');
+  Logger.log(ok ? 'Aviso de teste enviado (WhatsApp ou e-mail).' : 'Nao enviou. Rode de novo e autorize as permissoes pedidas pelo Google.');
 }
